@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef } from 'react';
 import type { Pt } from '../geometry/vec';
 import { MAX_SCALE, MIN_SCALE, panBy, unproject, zoomAt, type View } from '../lib/view';
 import { setCanvasGestureActive } from '../lib/gesture';
@@ -52,7 +52,10 @@ export function PlanCanvas({ view, onView, onSize, draw, onTap, children, classN
     return () => ro.disconnect();
   }, [onSize]);
 
-  useEffect(() => {
+  // Size the backing store and repaint in the same frame as the CSS size change.
+  // With a passive effect the browser paints once between the two: the old bitmap
+  // is stretched into the new box and the contour visibly skews for a frame.
+  useLayoutEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas) return;
     const dpr = Math.min(window.devicePixelRatio || 1, 3);

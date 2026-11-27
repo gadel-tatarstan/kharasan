@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { Project, SlabState, Stage } from '../state/types';
 import {
   addSlabContour,
@@ -126,7 +126,9 @@ export function SlabEditor({ project, update, onBack, onInfo, onSettings, onRena
 
   // The sheet grows and shrinks as hints change — never re-frame the drawing then,
   // only update the canvas size so taps keep landing where the user expects.
-  useEffect(() => {
+  // Layout timing matters: the new view and the new canvas size must reach the
+  // browser in one frame, otherwise the previous bitmap is shown stretched.
+  useLayoutEffect(() => {
     if (!size.w || !size.h) return;
     if (!didFit.current) {
       didFit.current = true;
