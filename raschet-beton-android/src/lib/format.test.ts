@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from 'vitest';
-import { fmtM2, fmtM3, fmtMm, fmtSize, parseLen } from './format';
+import { fmtM2, fmtM3, fmtMm, fmtSize, parseLen, toDisplayLen } from './format';
 import { setLang, setUnits, t } from './i18n';
 
 afterEach(() => {
@@ -11,6 +11,10 @@ describe('measurement units', () => {
   it('shows whole millimetres and parses them back in metric', () => {
     expect(fmtMm(1500)).toBe('1 500');
     expect(parseLen('2 000')).toBe(2000);
+    // Fractional millimetres from an imperial entry are never shown or kept.
+    expect(fmtMm(304.8)).toBe('305');
+    expect(toDisplayLen(304.8)).toBe(305);
+    expect(parseLen('304,8')).toBe(305);
   });
 
   it('converts lengths, areas and volumes to imperial units', () => {
@@ -21,6 +25,9 @@ describe('measurement units', () => {
     expect(fmtM2(92903.04)).toBe('1,00');
     expect(fmtM3(764554857.984)).toBe('1,00');
     expect(parseLen('2')).toBeCloseTo(50.8, 6);
+    // Inches keep their fraction: whole inches would be a 25.4 mm step.
+    expect(toDisplayLen(304.8)).toBeCloseTo(12, 6);
+    expect(parseLen('12,5')).toBeCloseTo(317.5, 6);
   });
 });
 

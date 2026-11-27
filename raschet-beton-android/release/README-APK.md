@@ -102,5 +102,10 @@ Android-обёртка и все настройки сборки лежат в �
 SHA-256 файла `Beton-1.0.apk`:
 
 ```
-f19502717761f4144f7e13fa97301c9d6f1ad05bbbdd4b6e58ac95b708c691e0
+d0a2cf9b37b0dd52163d96510ae039e5b2009d032d1d220c5bdeb309ad9b01ad
 ```
+
+## Обратная связь
+
+Предложения и жалобы принимаются на https://github.com/gadel-tatarstan/kharasan/issues
+или на gadel.tatarstan@yandex.ru.

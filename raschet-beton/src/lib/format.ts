@@ -60,8 +60,15 @@ export const unitSize = (): string => (isMetric() ? 'м' : 'ft');
 /** A length as it is typed into a field, converted to internal millimetres. */
 export const toMm = (value: number): number => (isMetric() ? value : value * MM_PER_INCH);
 
-/** Internal millimetres as the number shown in an editable field. */
-export const toDisplayLen = (mm: number): number => (isMetric() ? mm : mm / MM_PER_INCH);
+/**
+ * Internal millimetres as the number shown in an editable field.
+ *
+ * Millimetres are always whole on screen: imperial input converts to fractional
+ * mm, but a tenth of a millimetre is noise on a construction plan. Inches keep
+ * their fraction — a whole inch is 25.4 mm, far too coarse for a formwork size.
+ */
+export const toDisplayLen = (mm: number): number =>
+  isMetric() ? Math.round(mm) : mm / MM_PER_INCH;
 
 /** Stepper size in display units, rounded to something usable in that system. */
 export const stepDisplay = (stepMm: number): number => {
@@ -106,7 +113,10 @@ export const parseNum = (raw: string, signed = false): number | null => {
 /** Parses a typed length in display units and returns internal millimetres. */
 export const parseLen = (raw: string, signed = false): number | null => {
   const v = parseNum(raw, signed);
-  return v === null ? null : toMm(v);
+  if (v === null) return null;
+  const mm = toMm(v);
+  // Metric lengths are entered and kept as whole millimetres.
+  return isMetric() ? Math.round(mm) : mm;
 };
 
 /** Concrete often ships in 0.1 m³ steps but we keep 0.01 for accuracy. */

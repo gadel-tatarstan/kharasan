@@ -1446,6 +1446,11 @@ input {
   color: var(--text);
 }
 
+.modal__body a {
+  color: var(--accent-2);
+  word-break: break-word;
+}
+
 .modal__body ul {
   margin: 0 0 8px;
   padding-left: 18px;
@@ -1453,6 +1458,13 @@ input {
 
 .modal__body li {
   margin-bottom: 3px;
+}
+
+.modal__done {
+  flex: none;
+  height: 64px;
+  border-radius: 16px;
+  font-size: 15px;
 }
 
 .modal--confirm {

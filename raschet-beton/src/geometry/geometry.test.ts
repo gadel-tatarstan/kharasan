@@ -1896,6 +1896,36 @@ describe('strip lengths', () => {
     expect(toggleStripRunPin(res.strip, run.key).sidePins ?? []).toEqual([]);
   });
 
+  it('accepts an unchanged face length held by the opposite green side', () => {
+    const first = setStripRunLength(
+      stripOf(square.nodes, square.segs),
+      bottomRun(stripOf(square.nodes, square.segs)),
+      4400,
+    );
+    if (!first.ok) throw new Error('setup failed');
+    const built = buildStrip(scaledStripNodes(first.strip), first.strip.segs, () => 400, () => 500);
+    const top = faceRuns(built).find((r) => r.outer && r.axis === 'H' && r.a.y > 0);
+    if (!top) throw new Error('top face not found');
+    const before = stripLens(first.strip);
+    // The inner face of the band is derived from the pinned outer one: entering
+    // its current number must not trigger a false "lengths do not add up" alert.
+    const res = setStripRunLength(first.strip, top, top.len);
+    expect(res.ok).toBe(true);
+    if (!res.ok) return;
+    expect(stripLens(res.strip)).toEqual(before);
+    expect(stripSidePins(res.strip).has(top.key)).toBe(true);
+  });
+
+  it('accepts an unchanged pinned segment length', () => {
+    const first = setStripSegLength(stripOf(open.nodes, open.segs), 's1', 5000);
+    if (!first.ok) throw new Error('setup failed');
+    const before = stripLens(first.strip);
+    const again = setStripSegLength(first.strip, 's1', 5000);
+    expect(again.ok).toBe(true);
+    if (!again.ok) return;
+    expect(stripLens(again.strip)).toEqual(before);
+  });
+
   it('locks every piece of a pinned face, not only the first one', () => {
     const withPin: StripState = { ...stripOf(square.nodes, square.segs), sidePins: ['t+r|-1|0'] };
     expect([...lockedStripSegments(withPin)].sort()).toEqual(['r', 't']);

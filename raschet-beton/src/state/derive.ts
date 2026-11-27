@@ -1595,6 +1595,15 @@ export function setStripSegLength(
     };
   }
 
+  // Re-entering the current number is a no-op: a tap that opens and closes the
+  // field without an actual edit must only mark the segment, never run the
+  // solver — a fully pinned ring would otherwise report a false conflict.
+  if (Math.abs((lens[segId] ?? 0) - value) < 0.5) {
+    const pins = stripPins(strip);
+    pins.add(segId);
+    return { ok: true, strip: { ...strip, pinned: [...pins] } };
+  }
+
   // Every number typed by the user stays put: both the segment pin and every
   // hand-held face are hard length constraints.
   const pinned = lockedStripSegments(strip);
@@ -1671,6 +1680,16 @@ export function setStripRunLength(
       ok: true,
       strip: { ...strip, lens: scaled, entered: true, sidePins: [run.key] },
     };
+  }
+
+  // An unchanged number is not an edit. Tapping a face that is already held by
+  // another green side (the inner side of a band, for example) used to send the
+  // same value through the solver, where every piece was locked and the app
+  // reported a conflict. Just record the mark and keep the geometry intact.
+  if (Math.abs(value - run.len) < 0.5) {
+    const sidePins = stripSidePins(strip);
+    sidePins.add(run.key);
+    return { ok: true, strip: { ...strip, sidePins: [...sidePins] } };
   }
 
   // Re-editing a fixed face is allowed: that face is released for this one

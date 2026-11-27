@@ -576,6 +576,13 @@ const MESSAGES = {
     'The calculation is geometric, with no allowance for losses. In practice 2–5% is added to the volume for shrinkage, uneven subgrade and pouring losses. All data is stored locally on the device and the app works without a network.',
     'الحساب هندسي دون هامش للفاقد. عمليًا يُضاف 2–5% إلى الحجم للانكماش وعدم استواء الأساس وفاقد الصب. تُحفظ كل البيانات محليًا على الجهاز ويعمل التطبيق دون شبكة.',
   ],
+  'info.feedbackTitle': ['Обратная связь', 'Feedback', 'التواصل'],
+  'info.feedbackLead': [
+    'Предложения и жалобы принимаются на',
+    'Ideas and complaints are welcome at',
+    'تُقبل الاقتراحات والشكاوى على',
+  ],
+  'info.feedbackOr': ['или на', 'or at', 'أو على'],
   'info.ok': ['Понятно', 'Got it', 'مفهوم'],
 } as const;
 

@@ -1,6 +1,9 @@
 import { t } from '../lib/i18n';
 import { Rich } from './ui';
 
+const ISSUES_URL = 'https://github.com/gadel-tatarstan/kharasan/issues';
+const EMAIL = 'gadel.tatarstan@yandex.ru';
+
 export function InfoSheet({ onClose }: { onClose: () => void }) {
   return (
     <div className="modal" role="dialog" aria-modal="true" aria-label={t('info.title')}>
@@ -53,8 +56,18 @@ export function InfoSheet({ onClose }: { onClose: () => void }) {
 
           <h3>{t('info.accuracyTitle')}</h3>
           <p>{t('info.accuracy')}</p>
+
+          <h3>{t('info.feedbackTitle')}</h3>
+          <p>
+            {t('info.feedbackLead')}{' '}
+            <a href={ISSUES_URL} target="_blank" rel="noreferrer">
+              github.com/gadel-tatarstan/kharasan/issues
+            </a>{' '}
+            {t('info.feedbackOr')}{' '}
+            <a href={`mailto:${EMAIL}`}>{EMAIL}</a>.
+          </p>
         </div>
-        <button type="button" className="btn btn--primary btn--full" onClick={onClose}>
+        <button type="button" className="btn btn--primary btn--full modal__done" onClick={onClose}>
           {t('info.ok')}
         </button>
       </div>
