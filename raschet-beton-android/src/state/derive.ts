@@ -8,7 +8,8 @@ import {
   type Pt,
   type Rect,
 } from '../geometry/vec';
-import { fmtMm } from '../lib/format';
+import { fmtLenUnit, fmtMm, unitLen } from '../lib/format';
+import { t } from '../lib/i18n';
 import {
   contoursProperlyCross,
   nestingDepth,
@@ -270,14 +271,12 @@ function pinnedSideAnchor(
   };
 }
 
-const AXIS_WORD: Record<EdgeAxis['axis'], string> = {
-  H: 'горизонтальные',
-  V: 'вертикальные',
-};
-
 const pinnedConflict = (axis: EdgeAxis['axis'], diff: number) =>
-  `Закреплённые ${AXIS_WORD[axis]} стороны не сходятся: разница ${fmtMm(Math.abs(diff))} мм. ` +
-  'Открепите одну из них долгим нажатием на число и введите значение снова.';
+  t('err.pinnedConflict', {
+    axis: t(axis === 'H' ? 'err.axisH' : 'err.axisV'),
+    diff: fmtMm(Math.abs(diff)),
+    u: unitLen(),
+  });
 
 const LEN_TOL = 1e-3;
 
@@ -290,9 +289,11 @@ type AxisPlan = { indices: number[]; list: number[][] } | { reason: string };
 const inRange = (v: number) =>
   Number.isFinite(v) && v >= SLAB_MIN_LEN - LEN_TOL && v <= SLAB_MAX_LEN + LEN_TOL;
 
-const BOUNDS_REASON =
-  'Свободной стороне не хватает длины: она вышла бы за пределы 10 мм … 200 м. ' +
-  'Открепите мешающую сторону долгим нажатием на число и попробуйте снова.';
+const boundsReason = () =>
+  t('err.bounds', {
+    min: fmtLenUnit(SLAB_MIN_LEN),
+    max: fmtLenUnit(SLAB_MAX_LEN),
+  });
 
 /**
  * Resolves one axis so its signed lengths sum to zero around the pinned values.
@@ -377,7 +378,7 @@ function solveAxis(
     }
   }
 
-  if (!list.length) return { reason: BOUNDS_REASON };
+  if (!list.length) return { reason: boundsReason() };
   return { indices, list };
 }
 
@@ -411,7 +412,7 @@ export function solveSlabLens(
   return { ok: true, variants: combos };
 }
 
-const NO_CONTOUR = 'Контур не замкнут — сначала замкните контур.';
+const noContour = () => t('err.noContour');
 
 /**
  * Sets the length of one edge of one contour and pins it.
@@ -427,7 +428,7 @@ export function setSlabEdgeLength(
   mm: number,
 ): LengthResult {
   const contour = slab.contours.find((c) => c.id === contourId);
-  if (!contour || !contour.base) return { ok: false, reason: NO_CONTOUR };
+  if (!contour || !contour.base) return { ok: false, reason: noContour() };
   const lens = contourLens(contour);
   const value = Math.min(SLAB_MAX_LEN, Math.max(SLAB_MIN_LEN, mm));
 
@@ -498,7 +499,7 @@ export function setSlabEdgeLength(
   return {
     ok: false,
     reason:
-      'С такими размерами контур самопересечётся или налезет на другой контур. Уменьшите значение или открепите одну из сторон.',
+      t('err.selfCrossDims'),
   };
 }
 
@@ -516,9 +517,8 @@ export function toggleSlabPin(slab: SlabState, contourId: string, index: number)
   };
 }
 
-export const CONTOUR_CROSS_TEXT =
-  'Контуры пересекаются. Проведите контур целиком снаружи — тогда его объём прибавится — ' +
-  'или целиком внутри — тогда он станет выемкой.';
+/** Message shown when a new contour cuts through an existing one. */
+export const contourCrossText = () => t('err.contourCross');
 
 /** Adds an empty contour the canvas can be drawn into. Only one draft at a time. */
 export function addSlabContour(slab: SlabState): SlabState {
@@ -766,13 +766,9 @@ export function slabPlacements(slab: SlabState): SlabPlacement[] {
   });
 }
 
-const PLACE_OVERLAP =
-  'Контур налез на соседний. Уменьшите отступ или сдвиньте по другой оси.';
-const PLACE_NESTING =
-  'Так контуры наложатся друг на друга: выемка должна остаться внутри своего контура, ' +
-  'а внешний контур — снаружи.';
-const PLACE_NO_SCALE =
-  'Сначала введите длину любой стороны — без неё отступы нельзя задать в миллиметрах.';
+const placeOverlap = () => t('err.placeOverlap');
+const placeNesting = () => t('err.placeNesting');
+const placeNoScale = () => t('err.placeNoScale');
 
 /**
  * One offset edit: a side of the reference box (nested contours), a gap to the
@@ -802,20 +798,20 @@ export function setSlabContourOffset(
   contourId: string,
   next: SlabOffsetChange,
 ): LengthResult {
-  if (!slab.entered) return { ok: false, reason: PLACE_NO_SCALE };
+  if (!slab.entered) return { ok: false, reason: placeNoScale() };
   const derived = deriveSlab(slab);
-  if (!derived) return { ok: false, reason: NO_CONTOUR };
+  if (!derived) return { ok: false, reason: noContour() };
 
   const row = slabPlacements(slab).find((p) => p.id === contourId);
-  if (!row) return { ok: false, reason: NO_CONTOUR };
+  if (!row) return { ok: false, reason: noContour() };
   if (!row.refId) {
-    return { ok: false, reason: 'Это основной контур — от него отсчитываются отступы остальных.' };
+    return { ok: false, reason: t('err.noMainContour') };
   }
 
   const parts = derived.parts;
   const idx = parts.findIndex((p) => p.id === contourId);
   const refIdx = parts.findIndex((p) => p.id === row.refId);
-  if (idx < 0 || refIdx < 0) return { ok: false, reason: NO_CONTOUR };
+  if (idx < 0 || refIdx < 0) return { ok: false, reason: noContour() };
 
   const refBox = boundsOf(parts[refIdx].poly);
   const box = boundsOf(parts[idx].poly);
@@ -881,20 +877,20 @@ export function setSlabContourOffset(
 
   const moved = parts[idx].poly.map((p) => ({ x: p.x + delta.x, y: p.y + delta.y }));
   if (!isSimplePolygon(moved) || polygonArea(moved) < 1) {
-    return { ok: false, reason: PLACE_OVERLAP };
+    return { ok: false, reason: placeOverlap() };
   }
 
   for (let i = 0; i < parts.length; i++) {
     if (i === idx) continue;
     // Touching is fine (zero offset); only a real crossing means overlap.
-    if (contoursProperlyCross(moved, parts[i].poly)) return { ok: false, reason: PLACE_OVERLAP };
+    if (contoursProperlyCross(moved, parts[i].poly)) return { ok: false, reason: placeOverlap() };
   }
 
   // Nesting must survive: a void stays inside its slab, an outside contour stays out.
   const before = coveringSets(parts.map((p) => p.poly));
   const after = coveringSets(parts.map((p, i) => (i === idx ? moved : p.poly)));
   for (let i = 0; i < parts.length; i++) {
-    if (before[i].join(',') !== after[i].join(',')) return { ok: false, reason: PLACE_NESTING };
+    if (before[i].join(',') !== after[i].join(',')) return { ok: false, reason: placeNesting() };
   }
 
   return {
@@ -941,21 +937,21 @@ function completeOrthogonalQuad(points: Pt[]): Pt[] | null {
 
 export function closeSlabContour(slab: SlabState, minDist: number): LengthResult {
   const draft = slab.contours.find((c) => !c.base);
-  if (!draft) return { ok: false, reason: 'Нет контура для замыкания.' };
+  if (!draft) return { ok: false, reason: t('err.noContourToClose') };
   if (draft.raw.length < 3) {
-    return { ok: false, reason: 'Нужно минимум 3 точки, чтобы замкнуть контур.' };
+    return { ok: false, reason: t('err.needThreePoints') };
   }
   const completed = completeOrthogonalQuad(draft.raw);
-  if (!completed) return { ok: false, reason: failText.impossible };
+  if (!completed) return { ok: false, reason: failText('impossible') };
   const fitted = fitOrthogonalPolygon(completed, minDist);
-  if (!fitted.ok) return { ok: false, reason: failText[fitted.reason] };
+  if (!fitted.ok) return { ok: false, reason: failText(fitted.reason) };
 
   const others = slab.contours
     .filter((c) => c.id !== draft.id && c.base)
     .map((c) => contourPoly(c))
     .filter((poly): poly is Pt[] => !!poly);
   if (others.some((other) => contoursProperlyCross(fitted.poly, other))) {
-    return { ok: false, reason: CONTOUR_CROSS_TEXT };
+    return { ok: false, reason: contourCrossText() };
   }
 
   const contour: SlabContour = {
@@ -1348,13 +1344,13 @@ function cycleResidual(
   return r;
 }
 
-const CONFLICT_REASON =
-  'Так длины не сходятся: свободной параллельной стороны не осталось, а закреплённые длины не меняются. ' +
-  'Открепите одну из параллельных зелёных сторон долгим нажатием на число и повторите ввод.';
+const conflictReason = () => t('err.stripConflict');
 
-const RANGE_REASON =
-  `Свободный участок вышел бы за пределы ${STRIP_MIN_LEN} мм … 200 м. ` +
-  'Открепите другой размер или введите меньшее значение.';
+const rangeReason = () =>
+  t('err.stripRange', {
+    min: fmtLenUnit(STRIP_MIN_LEN),
+    max: fmtLenUnit(STRIP_MAX_LEN),
+  });
 
 type StripSolve = { ok: true; lens: Record<string, number> } | { ok: false; reason: string };
 
@@ -1440,7 +1436,7 @@ function solveStripLens(
     // The edited segment is not part of a cycle: no constraint, the free end
     // simply moves.
     const tree = stripNodesFromLens(base, segs, work);
-    if (!tree) return { ok: false, reason: CONFLICT_REASON };
+    if (!tree) return { ok: false, reason: conflictReason() };
     return { ok: true, lens: work };
   }
 
@@ -1558,13 +1554,13 @@ function solveStripLens(
   }
   if (blocked) {
     const hasFree = blocked.edges.some((e) => !pinned.has(e.id));
-    return { ok: false, reason: hasFree ? RANGE_REASON : CONFLICT_REASON };
+    return { ok: false, reason: hasFree ? rangeReason() : conflictReason() };
   }
 
   const nodes = stripNodesFromLens(base, segs, work);
-  if (!nodes) return { ok: false, reason: CONFLICT_REASON };
+  if (!nodes) return { ok: false, reason: conflictReason() };
   const topology = validateTopology(nodes, segs);
-  if (topology) return { ok: false, reason: netFailText[topology] };
+  if (topology) return { ok: false, reason: netFailText(topology) };
 
   return { ok: true, lens: work };
 }
@@ -1583,9 +1579,9 @@ export function setStripSegLength(
   segId: string,
   mm: number,
 ): StripLengthResult {
-  if (!strip.baseNodes) return { ok: false, reason: 'Сначала проведите ось ленты.' };
+  if (!strip.baseNodes) return { ok: false, reason: t('err.stripNoAxis') };
   const lens = stripLens(strip);
-  if (!(segId in lens)) return { ok: false, reason: 'Этот участок ещё не нарисован.' };
+  if (!(segId in lens)) return { ok: false, reason: t('err.stripNoSegment') };
   const value = Math.min(STRIP_MAX_LEN, Math.max(STRIP_MIN_LEN, mm));
 
   if (!strip.entered) {
@@ -1657,11 +1653,11 @@ export function setStripRunLength(
   run: Pick<FaceRun, 'key' | 'ids' | 'len'>,
   mm: number,
 ): StripLengthResult {
-  if (!strip.baseNodes) return { ok: false, reason: 'Сначала проведите ось ленты.' };
+  if (!strip.baseNodes) return { ok: false, reason: t('err.stripNoAxis') };
   const baseNodes = strip.baseNodes;
   const lens = stripLens(strip);
   const ids = run.ids.filter((id) => id in lens);
-  if (!ids.length) return { ok: false, reason: 'Этот участок ещё не нарисован.' };
+  if (!ids.length) return { ok: false, reason: t('err.stripNoSegment') };
   const value = Math.min(STRIP_MAX_LEN, Math.max(STRIP_MIN_LEN, mm));
   const sum = ids.reduce((s, id) => s + lens[id], 0);
   // The face is a fixed offset away from the centreline (a mitre or a wall end).
@@ -1683,14 +1679,14 @@ export function setStripRunLength(
   // the change goes to the free pieces of the run.
   const locked = lockedStripSegmentsForFace(strip, run.key);
   const movable = ids.filter((id) => !locked.has(id));
-  if (!movable.length) return { ok: false, reason: CONFLICT_REASON };
+  if (!movable.length) return { ok: false, reason: conflictReason() };
   const pinned = new Set([...locked, ...ids]);
 
   /** Spreads the typed value over the given pieces and solves the network. */
   const solveOver = (pieceIds: string[]): StripSolve => {
     const next = { ...lens };
     const leftover = distributeDelta(next, pieceIds, value - run.len);
-    if (Math.abs(leftover) > 0.5) return { ok: false, reason: RANGE_REASON };
+    if (Math.abs(leftover) > 0.5) return { ok: false, reason: rangeReason() };
     return solveStripLens(baseNodes, strip.segs, next, pinned, ids);
   };
 
@@ -1767,16 +1763,8 @@ export function toggleStripPin(strip: StripState, segId: string): StripState {
 export const STRIP_MIN_WIDTH = 50;
 export const STRIP_MAX_WIDTH = 4000;
 
-const WIDTH_CONFLICT_REASON =
-  'Ширина не изменилась: закреплённая перпендикулярная сторона не может менять длину, ' +
-  'а свободной перпендикулярной стороны рядом нет. Открепите её долгим нажатием на число.';
-
-const WIDTH_T_JUNCTION_REASON =
-  'Ширина не изменилась: в торце участка лента продолжается в том же направлении. ' +
-  'Чтобы зелёная грань осталась на месте, ось должна сдвинуться вбок, но тогда T-стык ' +
-  'потянет за собой продолжение ленты, а сдвинуть его отдельно нельзя. ' +
-  'Открепите зелёную грань — ширина вырастет в обе стороны от оси, — или задайте ширину ' +
-  'всей ленте кнопкой «Всем».';
+const widthConflictReason = () => t('err.widthPerpConflict');
+const widthTJunctionReason = () => t('err.widthTJunction');
 
 export type StripWidthResult =
   | { ok: true; strip: StripState }
@@ -1972,7 +1960,7 @@ export function setStripSegWidth(
   if (!work || !rebuilt) {
     return {
       ok: false,
-      reason: blockedByTJunction ? WIDTH_T_JUNCTION_REASON : WIDTH_CONFLICT_REASON,
+      reason: blockedByTJunction ? widthTJunctionReason() : widthConflictReason(),
     };
   }
 

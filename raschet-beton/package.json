@@ -13,7 +13,8 @@
     "e2e": "node scripts/e2e-flow.mjs",
     "e2e:gestures": "node scripts/e2e-gestures.mjs",
     "e2e:labels": "node scripts/e2e-labels.mjs",
-    "e2e:all": "node scripts/e2e-flow.mjs && node scripts/e2e-editing.mjs && node scripts/e2e-lengths.mjs && node scripts/e2e-strip.mjs && node scripts/e2e-tabs.mjs && node scripts/e2e-holes.mjs && node scripts/e2e-mobile.mjs && node scripts/e2e-gestures.mjs && node scripts/e2e-labels.mjs && node scripts/e2e-offset-label.mjs && node scripts/e2e-tooth.mjs && node scripts/e2e-projects.mjs && node scripts/e2e-offline.mjs"
+    "e2e:all": "node scripts/e2e-flow.mjs && node scripts/e2e-editing.mjs && node scripts/e2e-lengths.mjs && node scripts/e2e-strip.mjs && node scripts/e2e-tabs.mjs && node scripts/e2e-holes.mjs && node scripts/e2e-mobile.mjs && node scripts/e2e-gestures.mjs && node scripts/e2e-labels.mjs && node scripts/e2e-offset-label.mjs && node scripts/e2e-tooth.mjs && node scripts/e2e-projects.mjs && node scripts/e2e-settings.mjs && node scripts/e2e-offline.mjs",
+    "e2e:settings": "node scripts/e2e-settings.mjs"
   },
   "dependencies": {
     "react": "^19.3.1",

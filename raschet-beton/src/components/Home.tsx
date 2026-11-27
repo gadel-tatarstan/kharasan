@@ -1,8 +1,12 @@
 import { useState } from 'react';
 import { projectVolume } from '../state/derive';
 import type { Folder, Project } from '../state/types';
-import { fmtM3 } from '../lib/format';
-import { Btn, ConfirmDialog } from './ui';
+import { fmtM3, unitVolume } from '../lib/format';
+import { t, useSettings, type Lang } from '../lib/i18n';
+import { Btn, ConfirmDialog, SettingsButton } from './ui';
+
+const dateLocale = (lang: Lang): string =>
+  lang === 'ru' ? 'ru-RU' : lang === 'ar' ? 'ar-EG-u-nu-latn' : 'en-US';
 
 function KindIcon({ kind }: { kind: 'slab' | 'strip' }) {
   return (
@@ -54,11 +58,12 @@ const ChevronIcon = () => (
   </svg>
 );
 
-const dateLabel = (ts: number) => {
+const dateLabel = (ts: number, lang: Lang) => {
   const d = new Date(ts);
-  return d.toLocaleDateString('ru-RU', { day: 'numeric', month: 'short' }) +
+  const locale = dateLocale(lang);
+  return d.toLocaleDateString(locale, { day: 'numeric', month: 'short' }) +
     ', ' +
-    d.toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' });
+    d.toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit' });
 };
 
 const plural = (n: number, one: string, few: string, many: string) => {
@@ -83,6 +88,7 @@ export function Home({
   onRenameFolder,
   onDeleteFolder,
   onInfo,
+  onSettings,
 }: {
   folders: Folder[];
   projects: Project[];
@@ -97,7 +103,9 @@ export function Home({
   onRenameFolder: (folder: Folder) => void;
   onDeleteFolder: (folder: Folder) => void;
   onInfo: () => void;
+  onSettings: () => void;
 }) {
+  const { lang } = useSettings();
   const [pendingDelete, setPendingDelete] = useState<Project | null>(null);
   const [pendingFolder, setPendingFolder] = useState<Folder | null>(null);
   const [menuFor, setMenuFor] = useState<Project | null>(null);
@@ -107,16 +115,24 @@ export function Home({
   const openFolder = folders.find((f) => f.id === openFolderId) ?? null;
   const inFolder = (folder: Folder) => projects.filter((p) => p.folderId === folder.id);
 
+  // Russian has three plural forms; other languages only need one/two/many.
+  const calcWord = (n: number) => {
+    if (lang === 'ru') return plural(n, t('home.calcOne'), t('home.calcFew'), t('home.calcMany'));
+    if (n === 1) return t('home.calcOne');
+    if (lang === 'ar' && n === 2) return t('home.calcFew');
+    return t('home.calcMany');
+  };
+
   const folderMeta = (folder: Folder) => {
     const items = inFolder(folder);
-    if (items.length === 0) return 'Пока пусто';
+    if (items.length === 0) return t('home.empty');
     let mm3 = 0;
     for (const p of items) {
       const vol = projectVolume(p);
       if (vol.ready) mm3 += vol.mm3;
     }
-    const count = `${items.length} ${plural(items.length, 'расчёт', 'расчёта', 'расчётов')}`;
-    return mm3 > 0 ? `${count} · ${fmtM3(mm3)} м³` : count;
+    const count = `${items.length} ${calcWord(items.length)}`;
+    return mm3 > 0 ? `${count} · ${fmtM3(mm3)} ${unitVolume()}` : count;
   };
 
   const card = (p: Project) => {
@@ -128,17 +144,17 @@ export function Home({
             <KindIcon kind={p.kind} />
             <span className="card__text">
               <span className="card__title">{p.name}</span>
-              <span className="card__meta">{dateLabel(p.updatedAt)}</span>
+              <span className="card__meta">{dateLabel(p.updatedAt, lang)}</span>
             </span>
             <span className="card__vol">
               {vol.ready ? fmtM3(vol.mm3) : '—'}
-              <span className="card__vol-unit">м³</span>
+              <span className="card__vol-unit">{unitVolume()}</span>
             </span>
           </button>
           <button
             type="button"
             className="card__act"
-            aria-label={`Действия: ${p.name}`}
+            aria-label={t('home.actionsCalc', { name: p.name })}
             onClick={() => setMenuFor(p)}
           >
             <MoreIcon />
@@ -175,7 +191,7 @@ export function Home({
             <button
               type="button"
               className="icon-btn"
-              aria-label="Назад к папкам"
+              aria-label={t('home.backFolders')}
               onClick={() => onOpenFolder(null)}
             >
               <BackIcon />
@@ -184,18 +200,21 @@ export function Home({
               <span className="fview__name">{openFolder.name}</span>
               <span className="fview__meta">{folderMeta(openFolder)}</span>
             </div>
-            <button
-              type="button"
-              className="icon-btn"
-              aria-label={`Действия: папка ${openFolder.name}`}
-              onClick={() => setFolderMenu(openFolder)}
-            >
-              <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden>
-                <circle cx="6" cy="12" r="1.7" fill="currentColor" />
-                <circle cx="12" cy="12" r="1.7" fill="currentColor" />
-                <circle cx="18" cy="12" r="1.7" fill="currentColor" />
-              </svg>
-            </button>
+            <div className="icon-row">
+              <button
+                type="button"
+                className="icon-btn"
+                aria-label={t('home.actionsFolder', { name: openFolder.name })}
+                onClick={() => setFolderMenu(openFolder)}
+              >
+                <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden>
+                  <circle cx="6" cy="12" r="1.7" fill="currentColor" />
+                  <circle cx="12" cy="12" r="1.7" fill="currentColor" />
+                  <circle cx="18" cy="12" r="1.7" fill="currentColor" />
+                </svg>
+              </button>
+              <SettingsButton onClick={onSettings} />
+            </div>
           </div>
 
           <button
@@ -207,8 +226,8 @@ export function Home({
               +
             </span>
             <span className="addcalc__text">
-              <b>Новый расчёт</b>
-              <span>плита или лента — нарисуйте контур пальцем</span>
+              <b>{t('home.newCalc')}</b>
+              <span>{t('home.newCalcHint')}</span>
             </span>
             <span className="addcalc__arrow" aria-hidden>
               →
@@ -218,7 +237,7 @@ export function Home({
           {inFolder(openFolder).length > 0 ? (
             <ul className="list">{inFolder(openFolder).map(card)}</ul>
           ) : (
-            <p className="fview__empty">Здесь появятся расчёты этой папки.</p>
+            <p className="fview__empty">{t('home.folderEmpty')}</p>
           )}
         </>
       ) : (
@@ -233,17 +252,20 @@ export function Home({
                 </svg>
               </span>
               <div>
-                <h1 className="brand__title">Бетон</h1>
-                <p className="brand__sub">объём по контуру — офлайн</p>
+                <h1 className="brand__title">{t('app.title')}</h1>
+                <p className="brand__sub">{t('app.sub')}</p>
               </div>
             </div>
-            <button type="button" className="icon-btn" onClick={onInfo} aria-label="Как это работает">
-              <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden>
-                <circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" strokeWidth="1.8" />
-                <path d="M12 11v5.5" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
-                <circle cx="12" cy="7.8" r="1.15" fill="currentColor" />
-              </svg>
-            </button>
+            <div className="icon-row">
+              <button type="button" className="icon-btn" onClick={onInfo} aria-label={t('common.howItWorks')}>
+                <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden>
+                  <circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" strokeWidth="1.8" />
+                  <path d="M12 11v5.5" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
+                  <circle cx="12" cy="7.8" r="1.15" fill="currentColor" />
+                </svg>
+              </button>
+              <SettingsButton onClick={onSettings} />
+            </div>
           </div>
 
           {folders.length === 0 ? (
@@ -257,18 +279,18 @@ export function Home({
                   ))}
                 </svg>
               </div>
-              <p>Расчёты хранятся в папках. Создайте первую — например, «Дом» или «Участок».</p>
+              <p>{t('home.emptyText')}</p>
               <Btn variant="primary" full onClick={onNewFolder}>
-                Создать папку
+                {t('home.createFolder')}
               </Btn>
             </div>
           ) : (
             <>
               <div className="section-head">
-                <span>Папки</span>
+                <span>{t('home.folders')}</span>
                 <span className="section-head__count">{folders.length}</span>
                 <button type="button" className="section-head__add" onClick={onNewFolder}>
-                  + Папка
+                  {t('home.addFolder')}
                 </button>
               </div>
               <ul className="list">{folders.map(folderCard)}</ul>
@@ -278,13 +300,11 @@ export function Home({
       )}
 
       <div className="home__foot">
-        <p className="home__note">
-          Всё хранится только на этом устройстве. Интернет не нужен, данные никуда не уходят.
-        </p>
+        <p className="home__note">{t('home.note')}</p>
       </div>
 
       {menuFor && (
-        <div className="modal" role="dialog" aria-modal="true" aria-label="Действия с расчётом">
+        <div className="modal" role="dialog" aria-modal="true" aria-label={t('home.actionsCalcTitle')}>
           <div className="modal__backdrop" onClick={() => setMenuFor(null)} />
           <div className="modal__panel actions">
             <div className="modal__grip" />
@@ -298,7 +318,7 @@ export function Home({
                 onRenameProject(p);
               }}
             >
-              Переименовать
+              {t('common.rename')}
             </button>
             {folders.length > 1 && (
               <button
@@ -309,7 +329,7 @@ export function Home({
                   setMenuFor(null);
                 }}
               >
-                Переместить в другую папку
+                {t('home.moveToFolder')}
               </button>
             )}
             <button
@@ -320,14 +340,14 @@ export function Home({
                 setMenuFor(null);
               }}
             >
-              Удалить расчёт
+              {t('home.deleteCalc')}
             </button>
           </div>
         </div>
       )}
 
       {folderMenu && (
-        <div className="modal" role="dialog" aria-modal="true" aria-label="Действия с папкой">
+        <div className="modal" role="dialog" aria-modal="true" aria-label={t('home.actionsFolderTitle')}>
           <div className="modal__backdrop" onClick={() => setFolderMenu(null)} />
           <div className="modal__panel actions">
             <div className="modal__grip" />
@@ -341,7 +361,7 @@ export function Home({
                 onRenameFolder(f);
               }}
             >
-              Переименовать папку
+              {t('home.renameFolder')}
             </button>
             <button
               type="button"
@@ -351,18 +371,18 @@ export function Home({
                 setFolderMenu(null);
               }}
             >
-              Удалить папку
+              {t('home.deleteFolder')}
             </button>
           </div>
         </div>
       )}
 
       {moveFor && (
-        <div className="modal modal--confirm" role="dialog" aria-modal="true" aria-label="Переместить расчёт">
+        <div className="modal modal--confirm" role="dialog" aria-modal="true" aria-label={t('home.moveCalcTitle')}>
           <div className="modal__backdrop" onClick={() => setMoveFor(null)} />
           <div className="modal__panel confirm">
             <div className="modal__grip" />
-            <h2 className="modal__title">Переместить расчёт</h2>
+            <h2 className="modal__title">{t('home.moveCalcTitle')}</h2>
             <p className="confirm__text">{moveFor.name}</p>
             <div className="folderpick">
               {folders
@@ -382,7 +402,7 @@ export function Home({
                 ))}
             </div>
             <div className="confirm__actions">
-              <Btn onClick={() => setMoveFor(null)}>Отмена</Btn>
+              <Btn onClick={() => setMoveFor(null)}>{t('common.cancel')}</Btn>
             </div>
           </div>
         </div>
@@ -390,9 +410,9 @@ export function Home({
 
       {pendingDelete && (
         <ConfirmDialog
-          title="Удалить расчёт?"
-          text={`«${pendingDelete.name}» будет удалён с этого устройства. Отменить это действие нельзя.`}
-          confirmLabel="Удалить"
+          title={t('home.deleteCalcQ')}
+          text={t('home.deleteCalcText', { name: pendingDelete.name })}
+          confirmLabel={t('common.delete')}
           danger
           onCancel={() => setPendingDelete(null)}
           onConfirm={() => {
@@ -404,13 +424,16 @@ export function Home({
 
       {pendingFolder && (
         <ConfirmDialog
-          title="Удалить папку?"
+          title={t('home.deleteFolderQ')}
           text={
             inFolder(pendingFolder).length
-              ? `«${pendingFolder.name}» и все расчёты внутри (${inFolder(pendingFolder).length}) будут удалены с этого устройства. Отменить это действие нельзя.`
-              : `«${pendingFolder.name}» будет удалена. Расчётов внутри нет.`
+              ? t('home.deleteFolderText', {
+                  name: pendingFolder.name,
+                  count: inFolder(pendingFolder).length,
+                })
+              : t('home.deleteFolderEmptyText', { name: pendingFolder.name })
           }
-          confirmLabel="Удалить всё"
+          confirmLabel={t('home.deleteAll')}
           danger
           onCancel={() => setPendingFolder(null)}
           onConfirm={() => {

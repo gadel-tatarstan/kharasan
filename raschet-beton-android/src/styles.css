@@ -1629,3 +1629,79 @@ input {
   color: var(--muted-2);
   text-align: right;
 }
+
+/* ---------- header actions ---------- */
+.icon-row {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  flex: none;
+}
+
+/* ---------- settings sheet ---------- */
+.settings__body {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.settings__group {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 8px 0;
+}
+
+.settings__label {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.settings__group .segmented {
+  display: flex;
+  width: 100%;
+}
+
+.settings__group .segmented__item {
+  flex: 1;
+  min-width: 0;
+  padding: 10px 6px;
+  white-space: nowrap;
+}
+
+.settings__hint {
+  margin: 4px 0 2px;
+  font-size: 12px;
+  line-height: 1.45;
+  color: var(--muted);
+}
+
+/* ---------- right-to-left ---------- */
+[dir='rtl'] .card__text,
+[dir='rtl'] .fview__titles,
+[dir='rtl'] .sheet__meta,
+[dir='rtl'] .part__meta,
+[dir='rtl'] .place__ref,
+[dir='rtl'] .hud__meta,
+[dir='rtl'] .modal__body,
+[dir='rtl'] .hint,
+[dir='rtl'] .field__label,
+[dir='rtl'] .addcalc__text,
+[dir='rtl'] .typecard,
+[dir='rtl'] .settings__group {
+  text-align: right;
+}
+
+[dir='rtl'] .backlink svg,
+[dir='rtl'] .ed-head > .icon-btn:first-child svg {
+  transform: scaleX(-1);
+}
+
+/* Numbers keep their Latin order inside an RTL interface. */
+[dir='rtl'] .field__input,
+[dir='rtl'] .chip__input {
+  direction: ltr;
+}

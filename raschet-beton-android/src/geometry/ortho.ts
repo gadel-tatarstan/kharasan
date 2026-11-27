@@ -1,3 +1,4 @@
+import { t, type MsgKey } from '../lib/i18n';
 import { dedupe, dist, ensureCCW, isSimplePolygon, polygonArea, type Pt } from './vec';
 
 export type FitFailure =
@@ -10,16 +11,15 @@ export type FitResult =
   | { ok: true; poly: Pt[]; dropped: number }
   | { ok: false; reason: FitFailure };
 
-export const failText: Record<FitFailure, string> = {
-  'too-few-points':
-    'Нужно минимум 3 точки: после них четвёртый угол достраивается сам. Поставьте ещё точку.',
-  'self-intersection':
-    'Стороны контура пересекаются. Такую плиту нельзя залить одним контуром — уберите пересечение.',
-  degenerate:
-    'Точки стоят слишком близко друг к другу: один из отрезков получился нулевой длины. Разнесите точки.',
-  impossible:
-    'Из этих точек нельзя построить контур с прямыми углами. Попробуйте упростить форму.',
+const FAIL_KEY: Record<FitFailure, MsgKey> = {
+  'too-few-points': 'err.orthoTooFew',
+  'self-intersection': 'err.orthoSelfCross',
+  degenerate: 'err.orthoZeroEdge',
+  impossible: 'err.orthoImpossible',
 };
+
+/** Localised explanation for a rejected outline. */
+export const failText = (reason: FitFailure): string => t(FAIL_KEY[reason]);
 
 type Axis = 'H' | 'V';
 

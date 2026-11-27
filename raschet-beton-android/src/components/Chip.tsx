@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
-import { fmtMm, parseNum } from '../lib/format';
+import { fmtMm, parseLen, toDisplayLen, unitLen } from '../lib/format';
+import { useSettings } from '../lib/i18n';
 import { isCanvasGestureActive, onCanvasGestureStart } from '../lib/gesture';
 
 type Tone = 'default' | 'ref' | 'pinned' | 'thickness' | 'muted' | 'width';
@@ -34,9 +35,9 @@ export function Chip({
   x,
   y,
   value,
-  unit = 'мм',
+  unit,
   tone = 'default',
-  placeholder = 'мм',
+  placeholder,
   label,
   compact,
   active,
@@ -48,6 +49,10 @@ export function Chip({
   onSelect,
   refHint,
 }: Props) {
+  // Re-render the numbers when the language or units change.
+  useSettings();
+  const unitLabel = unit !== undefined ? unit : unitLen();
+  const placeholderLabel = placeholder ?? unitLen();
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState('');
   const timer = useRef<number | null>(null);
@@ -138,7 +143,7 @@ export function Chip({
     onSelect?.();
     if (!editable || !onCommit) return;
     closing.current = false;
-    setDraft(value === null ? '' : String(Math.round(value)));
+    setDraft(value === null ? '' : String(Number(toDisplayLen(value).toFixed(2))));
     setEditing(true);
   };
 
@@ -147,7 +152,7 @@ export function Chip({
     // it stays over the plan. Blur first so the keyboard folds away immediately.
     if (closing.current) return;
     closing.current = true;
-    const parsed = parseNum(draft);
+    const parsed = parseLen(draft);
     inputRef.current?.blur();
     setEditing(false);
     if (parsed !== null && parsed > 0) onCommit?.(parsed);
@@ -186,8 +191,8 @@ export function Chip({
         />
       ) : (
         <button type="button" className="chip__btn" onClick={click}>
-          <span className="chip__value">{value === null ? placeholder : fmtMm(value)}</span>
-          {value !== null && unit && <span className="chip__unit">{unit}</span>}
+          <span className="chip__value">{value === null ? placeholderLabel : fmtMm(value)}</span>
+          {value !== null && unitLabel && <span className="chip__unit">{unitLabel}</span>}
         </button>
       )}
       {(tone === 'ref' || tone === 'pinned') && <span className="chip__dot" aria-hidden />}

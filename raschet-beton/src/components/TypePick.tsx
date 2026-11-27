@@ -1,29 +1,33 @@
 import type { Kind } from '../state/types';
+import { t } from '../lib/i18n';
+import { SettingsButton } from './ui';
 
 export function TypePick({
   onPick,
   onBack,
+  onSettings,
   folderName,
 }: {
   onPick: (k: Kind) => void;
   onBack: () => void;
+  onSettings: () => void;
   folderName?: string;
 }) {
   return (
     <div className="typepick">
       <header className="ed-head">
-        <button type="button" className="icon-btn" onClick={onBack} aria-label="Назад">
+        <button type="button" className="icon-btn" onClick={onBack} aria-label={t('common.back')}>
           <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden>
             <path d="M15 5 8 12l7 7" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
           </svg>
         </button>
         <div className="ed-head__titles">
-          <div className="ed-head__title">Что заливаем?</div>
+          <div className="ed-head__title">{t('tp.title')}</div>
           <div className="ed-head__subtitle">
-            {folderName ? `в папке «${folderName}»` : 'выберите тип конструкции'}
+            {folderName ? t('tp.inFolder', { folder: folderName }) : t('tp.choose')}
           </div>
         </div>
-        <span className="icon-btn icon-btn--ghost" />
+        <SettingsButton onClick={onSettings} />
       </header>
 
       <div className="typepick__body">
@@ -42,11 +46,9 @@ export function TypePick({
               ))}
             </svg>
           </span>
-          <span className="typecard__title">Плита</span>
-          <span className="typecard__desc">
-            Площадка, пол, перекрытие. Любая многоугольная форма, толщина с уклоном.
-          </span>
-          <span className="typecard__cta">Нарисовать контур →</span>
+          <span className="typecard__title">{t('tp.slab')}</span>
+          <span className="typecard__desc">{t('tp.slabDesc')}</span>
+          <span className="typecard__cta">{t('tp.slabCta')}</span>
         </button>
 
         <button type="button" className="typecard" onClick={() => onPick('strip')}>
@@ -64,16 +66,12 @@ export function TypePick({
               ))}
             </svg>
           </span>
-          <span className="typecard__title">Лента</span>
-          <span className="typecard__desc">
-            Фундамент, ростверк. Разомкнутая или кольцо, ответвления, своя ширина у каждого участка.
-          </span>
-          <span className="typecard__cta">Задать ширину и рисовать →</span>
+          <span className="typecard__title">{t('tp.strip')}</span>
+          <span className="typecard__desc">{t('tp.stripDesc')}</span>
+          <span className="typecard__cta">{t('tp.stripCta')}</span>
         </button>
       </div>
-      <p className="home__note typepick__note">
-        Контур сразу выпрямится: углы станут 90°, линии — параллельными или перпендикулярными.
-      </p>
+      <p className="home__note typepick__note">{t('tp.note')}</p>
     </div>
   );
 }

@@ -28,7 +28,8 @@ import {
 import { boundsOf, collinearOverlap, dist, distToSegment, rectCenter, type Pt, type Rect } from '../geometry/vec';
 import { fitView, project as toScreen, unproject, type View } from '../lib/view';
 import { fitChips } from '../lib/layout';
-import { fmtM2, fmtM3 } from '../lib/format';
+import { fmtM2, fmtM3, fmtMm, unitArea, unitLen, unitVolume } from '../lib/format';
+import { t } from '../lib/i18n';
 import { PlanCanvas } from './PlanCanvas';
 import { Chip } from './Chip';
 import {
@@ -37,6 +38,7 @@ import {
   EditorHeader,
   EditorSheet,
   NumberField,
+  Rich,
   Segmented,
   SheetTabs,
   Switch,
@@ -52,14 +54,13 @@ type Props = {
   update: (fn: (p: Project) => Project) => void;
   onBack: () => void;
   onInfo: () => void;
+  onSettings: () => void;
   onRename: () => void;
 };
 
 const clampW = (v: number) => Math.min(4000, Math.max(50, v));
 
-const fmtLen = (v: number) => Math.round(v).toLocaleString('ru-RU').replace(/\u00a0/g, ' ');
-
-export function StripEditor({ project, update, onBack, onInfo, onRename }: Props) {
+export function StripEditor({ project, update, onBack, onInfo, onSettings, onRename }: Props) {
   const strip = project.strip;
   // Older saves opened with a setup screen; it is gone, the base widths now live in the tabs.
   const stage: Stage = project.stage === 'setup' ? 'outline' : project.stage;
@@ -309,7 +310,7 @@ export function StripEditor({ project, update, onBack, onInfo, onRename }: Props
     if (!segs.length) return true;
     const res = fitNetwork({ nodes, segs });
     if (!res.ok) {
-      setToast(netFailText[res.reason]);
+      setToast(netFailText(res.reason));
       return false;
     }
     return true;
@@ -553,7 +554,7 @@ export function StripEditor({ project, update, onBack, onInfo, onRename }: Props
     segs.push({ id: newId('s'), a: prev, b: targetNodeId });
 
     if (targetNodeId === chain.start && segs.length < 4) {
-      setToast('Чтобы замкнуть кольцо, нужно минимум четыре отрезка. Поставьте ещё точку.');
+      setToast(t('strip.ringMin'));
       return;
     }
 
@@ -959,7 +960,7 @@ export function StripEditor({ project, update, onBack, onInfo, onRename }: Props
   const finishDrawing = () => {
     const res = fitNetwork({ nodes: rawNodes, segs: rawSegs });
     if (!res.ok) {
-      setToast(netFailText[res.reason]);
+      setToast(netFailText(res.reason));
       return;
     }
     const b = boundsOf(res.nodes);
@@ -1422,7 +1423,7 @@ export function StripEditor({ project, update, onBack, onInfo, onRename }: Props
     : [];
   const nodeKind = (() => {
     if (!selectedNodeObj) return '';
-    if (nodeArms.length === 1) return 'конец линии';
+    if (nodeArms.length === 1) return t('strip.nodeEnd');
     if (nodeArms.length === 2) {
       const byId = new Map((derived?.nodes ?? rawNodes).map((n) => [n.id, n]));
       const ends = nodeArms.map((s) => byId.get(s.a === selectedNodeObj.id ? s.b : s.a));
@@ -1432,11 +1433,11 @@ export function StripEditor({ project, update, onBack, onInfo, onRename }: Props
         const ay = a.y - selectedNodeObj.y;
         const bx = b.x - selectedNodeObj.x;
         const by = b.y - selectedNodeObj.y;
-        return ax * bx + ay * by < 0 ? 'точка на прямой' : 'угол';
+        return ax * bx + ay * by < 0 ? t('strip.nodeOnLine') : t('strip.nodeCorner');
       }
-      return 'узел';
+      return t('strip.nodeNode');
     }
-    return nodeArms.length > 2 ? 'пересечение' : 'отдельная точка';
+    return nodeArms.length > 2 ? t('strip.nodeCross') : t('strip.nodeAlone');
   })();
 
   const pickTab = (m: 'dims' | 'depth') => {
@@ -1450,7 +1451,13 @@ export function StripEditor({ project, update, onBack, onInfo, onRename }: Props
 
   return (
     <div className="editor">
-      <EditorHeader title={project.name} onBack={onBack} onInfo={onInfo} onRename={onRename} />
+      <EditorHeader
+        title={project.name}
+        onBack={onBack}
+        onInfo={onInfo}
+        onSettings={onSettings}
+        onRename={onRename}
+      />
       <div className="canvas-wrap">
         <PlanCanvas view={view} onView={setView} onSize={onSize} draw={draw} onTap={tapCanvas}>
           {chips}
@@ -1479,8 +1486,8 @@ export function StripEditor({ project, update, onBack, onInfo, onRename }: Props
             value={mode}
             onChange={pickTab}
             options={[
-              { value: 'dims', label: 'Контур' },
-              { value: 'depth', label: 'Глубина' },
+              { value: 'dims', label: t('ed.dims') },
+              { value: 'depth', label: t('ed.depthTab') },
             ]}
           />
         </SheetTabs>
@@ -1488,21 +1495,19 @@ export function StripEditor({ project, update, onBack, onInfo, onRename }: Props
         {mode === 'dims' && stage === 'outline' && (
           <>
             <p className="hint">
-              {chain
-                ? 'Ведите ось дальше. Тап по вершине соединит с ней, тап по ленте дотянет последний отрезок до её оси без лишних углов; тап по первой точке замкнёт кольцо. Пересечения разрешены — на перекрёстке объём считается один раз.'
-                : 'Нажимайте на холст, чтобы вести ось ленты. Тап по готовой вершине или по ленте начнёт ответвление от неё. Лента строится по обе стороны от оси.'}
+              {chain ? t('strip.hintChain') : t('strip.hintStartDraw')}
             </p>
             <div className="row">
               <Btn variant="primary" onClick={finishDrawing} disabled={!rawSegs.length}>
-                К размерам
+                {t('strip.toDims')}
               </Btn>
             </div>
             <div className="row row--tight">
               <Btn onClick={undoPoint} disabled={!canUndo()}>
-                Отменить точку
+                {t('slab.undoPoint')}
               </Btn>
               <span className="sheet__meta">
-                точек: {rawNodes.length} · отрезков: {rawSegs.length}
+                {t('strip.pointsSegs', { points: rawNodes.length, segs: rawSegs.length })}
               </span>
             </div>
           </>
@@ -1511,21 +1516,19 @@ export function StripEditor({ project, update, onBack, onInfo, onRename }: Props
         {mode === 'dims' && stage !== 'outline' && drafting && (
           <>
             <p className="hint">
-              {chain
-                ? 'Ведите ось дальше. Тап по вершине соединит с ней, тап по ленте дотянет последний отрезок до её оси без лишних углов; тап по первой точке замкнёт кольцо. Размеры уже заданных участков сохраняются.'
-                : 'Нажмите на холст, чтобы добавить новую линию, на готовую вершину или на ленту — чтобы начать ответвление. Готово возвращает к размерам.'}
+              {chain ? t('strip.hintChainKeep') : t('strip.hintAdd')}
             </p>
             <div className="row">
               <Btn variant="primary" onClick={finishAdding}>
-                Готово
+                {t('common.done')}
               </Btn>
             </div>
             <div className="row row--tight">
               <Btn onClick={undoPoint} disabled={!canUndo()}>
-                Отменить точку
+                {t('slab.undoPoint')}
               </Btn>
               <span className="sheet__meta">
-                точек: {rawNodes.length} · отрезков: {rawSegs.length}
+                {t('strip.pointsSegs', { points: rawNodes.length, segs: rawSegs.length })}
               </span>
             </div>
           </>
@@ -1545,13 +1548,13 @@ export function StripEditor({ project, update, onBack, onInfo, onRename }: Props
                     strokeLinejoin="round"
                   />
                 </svg>
-                К контуру
+                {t('strip.toContour')}
               </button>
-              <div className="sheet__title">Ширина участка</div>
+              <div className="sheet__title">{t('strip.segWidth')}</div>
             </div>
             <div className="row row--align-end row--wide-field">
               <NumberField
-                label="Ширина"
+                label={t('strip.width')}
                 value={selectedGeom.width}
                 step={50}
                 min={50}
@@ -1559,16 +1562,20 @@ export function StripEditor({ project, update, onBack, onInfo, onRename }: Props
                 onChange={(v) => setWidth(selectedSeg.id, v)}
               />
               <Btn onClick={() => patch((s) => ({ ...s, baseWidth: selectedGeom.width, widths: {} }))}>
-                Всем
+                {t('strip.all')}
               </Btn>
             </div>
             <div className="sheet__meta">
-              ось {fmtLen(selectedGeom.centerLen)} · внешняя {fmtLen(selectedGeom.outerLen)} · внутренняя{' '}
-              {fmtLen(selectedGeom.innerLen)} мм
+              {t('strip.segMeta', {
+                axis: fmtMm(selectedGeom.centerLen),
+                outer: fmtMm(selectedGeom.outerLen),
+                inner: fmtMm(selectedGeom.innerLen),
+                u: unitLen(),
+              })}
             </div>
             <div className="row">
               <Btn variant="danger" onClick={() => deleteSeg(selectedSeg.id)}>
-                Удалить отрезок
+                {t('strip.deleteSeg')}
               </Btn>
             </div>
           </>
@@ -1588,22 +1595,19 @@ export function StripEditor({ project, update, onBack, onInfo, onRename }: Props
                     strokeLinejoin="round"
                   />
                 </svg>
-                К контуру
+                {t('strip.toContour')}
               </button>
-              <div className="sheet__title">Вершина</div>
+              <div className="sheet__title">{t('strip.vertex')}</div>
             </div>
             <div className="row row--tight">
               <span className="sheet__meta">
-                {nodeKind} · отрезков: {nodeArms.length}
+                {nodeKind} · {t('strip.arms', { n: nodeArms.length })}
               </span>
             </div>
-            <p className="hint">
-              Точка на прямой убирается без следа, угол — вместе со своими отрезками, а ответвление
-              удаляется вместе с точкой; линия, проходящая насквозь, остаётся целой.
-            </p>
+            <p className="hint">{t('strip.vertexHint')}</p>
             <div className="row">
               <Btn variant="danger" onClick={() => deleteNode(selectedNodeObj.id)}>
-                Удалить точку
+                {t('strip.deletePoint')}
               </Btn>
             </div>
           </>
@@ -1612,16 +1616,10 @@ export function StripEditor({ project, update, onBack, onInfo, onRename }: Props
         {mode === 'dims' && stage !== 'outline' && !drafting && !selectedGeom && !selectedNodeObj && (
           <>
             <p className="hint">
-              Числа стоят на <b>сторонах ленты</b>, а не на оси: у внешней и внутренней стороны
-              свои размеры. Прямая стена, разбитая перегородками, сохраняет один общий размер с той
-              стороны, где её ничто не перерезает. Введённое число <b>закрепляется</b> (зелёное);
-              свободные участки подстраиваются, углы остаются прямыми. <b>Долгое нажатие</b> на
-              число закрепляет или освобождает эту сторону. Тап по ленте открывает ширину участка:
-              закреплённая сторона остаётся на месте, а вторая берёт всё изменение. Тап по вершине —
-              её удаление.
+              <Rich text={t('strip.hintDims')} />
             </p>
             <NumberField
-              label="Ширина ленты по умолчанию"
+              label={t('strip.baseWidth')}
               value={strip.baseWidth}
               step={50}
               min={50}
@@ -1629,30 +1627,29 @@ export function StripEditor({ project, update, onBack, onInfo, onRename }: Props
               onChange={(v) => patch((s) => ({ ...s, baseWidth: clampW(v) }))}
             />
             <div className="row">
-              <Btn onClick={beginAdd}>Добавить линию</Btn>
+              <Btn onClick={beginAdd}>{t('strip.addLine')}</Btn>
             </div>
             <div className="row">
               <Btn variant="danger" onClick={() => setAskRedraw(true)}>
-                Очистить холст
+                {t('strip.clear')}
               </Btn>
             </div>
             {!strip.entered && (
-              <div className="sheet__meta">Введите хотя бы один размер, чтобы задать масштаб.</div>
+              <div className="sheet__meta">{t('strip.scaleFirst')}</div>
             )}
           </>
         )}
 
         {mode === 'depth' && !strip.baseNodes && (
           <p className="hint">
-            Сначала проведите ось ленты на вкладке <b>Контур</b> — глубину можно задать в любой
-            момент после этого.
+            <Rich text={t('strip.hintDepthFirst', { tab: t('ed.dims') })} />
           </p>
         )}
 
         {mode === 'depth' && strip.baseNodes && (
           <>
             <NumberField
-              label="Глубина ленты"
+              label={t('strip.baseDepth')}
               value={strip.baseDepth}
               step={50}
               min={50}
@@ -1660,8 +1657,8 @@ export function StripEditor({ project, update, onBack, onInfo, onRename }: Props
               onChange={(v) => patch((s) => ({ ...s, baseDepth: v }))}
             />
             <Switch
-              label="Зуб отмостки"
-              hint="Утолщённый край по внешнему контуру ленты"
+              label={t('strip.tooth')}
+              hint={t('strip.toothHint')}
               checked={strip.tooth}
               onChange={(v) => patch((s) => ({ ...s, tooth: v }))}
             />
@@ -1669,7 +1666,7 @@ export function StripEditor({ project, update, onBack, onInfo, onRename }: Props
               <>
                 <div className="row">
                   <NumberField
-                    label="Ширина зуба"
+                    label={t('strip.toothWidth')}
                     value={strip.toothWidth}
                     step={10}
                     min={20}
@@ -1682,7 +1679,7 @@ export function StripEditor({ project, update, onBack, onInfo, onRename }: Props
                     }
                   />
                   <NumberField
-                    label="Глубина зуба"
+                    label={t('strip.toothDepth')}
                     value={strip.toothDepth}
                     step={10}
                     min={10}
@@ -1696,31 +1693,31 @@ export function StripEditor({ project, update, onBack, onInfo, onRename }: Props
                   />
                 </div>
                 <p className="hint">
-                  Зуб идёт только по внешнему контуру: его наружный край совпадает с лентой,
-                  внутренний отступает на ширину зуба. Объём зуба прибавляется к объёму ленты.
+                  {t('strip.toothInfo')}
                   {derived && derived.toothAreaMm2 > 0 && (
                     <>
                       {' '}
-                      Площадь зуба {fmtM2(derived.toothAreaMm2)} м² · объём{' '}
-                      {fmtM3(derived.toothVolumeMm3)} м³.
+                      {t('strip.toothStats', {
+                        area: fmtM2(derived.toothAreaMm2),
+                        u: unitArea(),
+                        vol: fmtM3(derived.toothVolumeMm3),
+                        u2: unitVolume(),
+                      })}
                     </>
                   )}
                 </p>
               </>
             )}
-            <p className="hint">
-              Нажмите на число у отрезка, чтобы задать глубину этого участка — объём считается по
-              каждому ребру отдельно. Остальные участки продолжают использовать общую глубину.
-            </p>
+            <p className="hint">{t('strip.hintSegDepth')}</p>
           </>
         )}
       </EditorSheet>
 
       {askRedraw && (
         <ConfirmDialog
-          title="Очистить холст?"
-          text="Все точки, отрезки, введённые размеры и закрепления будут стёрты. Отменить это действие нельзя."
-          confirmLabel="Очистить"
+          title={t('strip.clearQ')}
+          text={t('strip.clearText')}
+          confirmLabel={t('strip.clearBtn')}
           danger
           onCancel={() => setAskRedraw(false)}
           onConfirm={() => {

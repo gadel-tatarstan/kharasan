@@ -11,6 +11,7 @@ import {
   type Kind,
   type Project,
 } from './types';
+import { t } from '../lib/i18n';
 
 type State = {
   folders: Folder[];
@@ -32,7 +33,7 @@ function load(): State {
       .filter((f): f is Folder => !!f && typeof f.id === 'string')
       .map((f) => ({
         id: f.id,
-        name: typeof f.name === 'string' && f.name.trim() ? f.name.trim() : defaultFolderName,
+        name: typeof f.name === 'string' && f.name.trim() ? f.name.trim() : defaultFolderName(),
         createdAt: typeof f.createdAt === 'number' ? f.createdAt : Date.now(),
       }));
     const folderIds = new Set(folders.map((f) => f.id));
@@ -72,9 +73,9 @@ function load(): State {
     // calculation can never exist outside a folder after upgrading.
     let target: Folder | undefined;
     if (loaded.some((p) => !p.folderId)) {
-      target = folders.find((f) => f.name === 'Мои расчёты');
+      target = folders.find((f) => f.name === 'Мои расчёты' || f.name === t('folder.myCalcs'));
       if (!target) {
-        target = { id: newId('f'), name: 'Мои расчёты', createdAt: Date.now() };
+        target = { id: newId('f'), name: t('folder.myCalcs'), createdAt: Date.now() };
         folders = [target, ...folders];
       }
     }
@@ -127,7 +128,7 @@ export function createProject(kind: Kind, folderId: string): Project {
   let folders = state.folders;
   let target = folders.find((f) => f.id === folderId);
   if (!target) {
-    target = { id: newId('f'), name: uniqueFolderName('Мои расчёты', folders), createdAt: now };
+    target = { id: newId('f'), name: uniqueFolderName(t('folder.myCalcs'), folders), createdAt: now };
     folders = [target, ...folders];
   }
   const project: Project = {
@@ -169,7 +170,7 @@ const uniqueFolderName = (base: string, folders: Iterable<Folder>): string => {
 };
 
 export function createFolder(name: string): Folder {
-  const base = name.trim() || defaultFolderName;
+  const base = name.trim() || defaultFolderName();
   const folder: Folder = {
     id: newId('f'),
     name: uniqueFolderName(base, state.folders),

@@ -5,7 +5,7 @@ import {
   appendSlabPoint,
   cancelSlabContour,
   closeSlabContour,
-  CONTOUR_CROSS_TEXT,
+  contourCrossText,
   contourPoly,
   deriveSlab,
   pinnedEdges,
@@ -33,7 +33,8 @@ import {
 import { contoursProperlyCross } from '../geometry/slab';
 import { MIN_SCALE, fitView, project as toScreen, type View } from '../lib/view';
 import { fitChips } from '../lib/layout';
-import { fmtM2, fmtMm } from '../lib/format';
+import { fmtM2, fmtMm, unitArea } from '../lib/format';
+import { t } from '../lib/i18n';
 import { PlanCanvas } from './PlanCanvas';
 import { Chip } from './Chip';
 import {
@@ -42,6 +43,7 @@ import {
   EditorHeader,
   EditorSheet,
   NumberField,
+  Rich,
   Segmented,
   SheetTabs,
   Toast,
@@ -62,6 +64,7 @@ type Props = {
   update: (fn: (p: Project) => Project) => void;
   onBack: () => void;
   onInfo: () => void;
+  onSettings: () => void;
   onRename: () => void;
 };
 
@@ -75,7 +78,7 @@ type OffsetHit = {
   h: number;
 };
 
-export function SlabEditor({ project, update, onBack, onInfo, onRename }: Props) {
+export function SlabEditor({ project, update, onBack, onInfo, onSettings, onRename }: Props) {
   const slab = project.slab;
   const stage = project.stage;
   const [size, setSize] = useState({ w: 0, h: 0 });
@@ -193,7 +196,7 @@ export function SlabEditor({ project, update, onBack, onInfo, onRename }: Props)
       const last = raw[raw.length - 1];
       for (let i = 0; i < raw.length - 2; i++) {
         if (segmentsIntersect(raw[i], raw[(i + 1) % raw.length], last, snapped)) {
-          setToast('Так контур пересечётся сам с собой — поставьте точку в стороне.');
+          setToast(t('slab.selfCross'));
           return;
         }
       }
@@ -215,7 +218,7 @@ export function SlabEditor({ project, update, onBack, onInfo, onRename }: Props)
         const poly = contourPoly(c);
         if (!poly || poly.length < 3) continue;
         if (contoursProperlyCross([from, snapped], poly)) {
-          setToast(CONTOUR_CROSS_TEXT);
+          setToast(contourCrossText());
           return;
         }
         // Slipping exactly through a corner is not a proper crossing, but it
@@ -225,7 +228,7 @@ export function SlabEditor({ project, update, onBack, onInfo, onRename }: Props)
           !onBoundary(snapped, poly) &&
           pointInPolygon(start, poly) !== pointInPolygon(snapped, poly)
         ) {
-          setToast(CONTOUR_CROSS_TEXT);
+          setToast(contourCrossText());
           return;
         }
       }
@@ -238,7 +241,7 @@ export function SlabEditor({ project, update, onBack, onInfo, onRename }: Props)
     // Without a single real length there is no millimetre scale, so any new
     // contour would get meaningless sizes. Make the user set the main outline first.
     if (!slab?.entered) {
-      setToast('Сначала введите длину любой стороны главного контура — она задаст масштаб.');
+      setToast(t('slab.scaleFirst'));
       return;
     }
     patch(addSlabContour);
@@ -698,7 +701,6 @@ export function SlabEditor({ project, update, onBack, onInfo, onRename }: Props)
           value={item.thickness}
           tone={item.overridden ? 'thickness' : 'muted'}
           active={item.overridden}
-          unit="мм"
           onCommit={(mm) => setVertexThickness(item.contourId, item.index, mm)}
           onRef={() => setVertexThickness(item.contourId, item.index, slab.thickness)}
         />,
@@ -709,18 +711,24 @@ export function SlabEditor({ project, update, onBack, onInfo, onRename }: Props)
   const tabs: { value: Mode; label: string }[] =
     closedCount > 1
       ? [
-          { value: 'dims', label: 'Контур' },
-          { value: 'offset', label: 'Отступы' },
-          { value: 'depth', label: 'Толщина' },
+          { value: 'dims', label: t('ed.dims') },
+          { value: 'offset', label: t('ed.offsets') },
+          { value: 'depth', label: t('ed.thickness') },
         ]
       : [
-          { value: 'dims', label: 'Контур' },
-          { value: 'depth', label: 'Толщина' },
+          { value: 'dims', label: t('ed.dims') },
+          { value: 'depth', label: t('ed.thickness') },
         ];
 
   return (
     <div className="editor">
-      <EditorHeader title={project.name} onBack={onBack} onInfo={onInfo} onRename={onRename} />
+      <EditorHeader
+        title={project.name}
+        onBack={onBack}
+        onInfo={onInfo}
+        onSettings={onSettings}
+        onRename={onRename}
+      />
       <div className="canvas-wrap">
         <PlanCanvas
           view={view}
@@ -757,31 +765,24 @@ export function SlabEditor({ project, update, onBack, onInfo, onRename }: Props)
 
         {activeMode === 'dims' && slab.contours.length === 0 && (
           <p className="hint">
-            Нажимайте на холст — это углы плиты. Чтобы замкнуть контур, нажмите на{' '}
-            <b>первую точку</b>. Форма может быть любой, лишь бы без самопересечений.
+            <Rich text={t('slab.hintEmpty')} />
           </p>
         )}
 
         {activeMode === 'dims' && draft && (
           <>
             <p className="hint">
-              {closedCount > 0 && (
-                <>
-                  Новый контур: проведёте его <b>снаружи</b> — объём прибавится,{' '}
-                  <b>внутри</b> плиты — станет выемкой.{' '}
-                </>
-              )}
-              Нажимайте на холст — это углы. Замкните, нажав <b>первую точку</b>: после трёх
-              углов четвёртый достроится сам.
+              {closedCount > 0 && t('slab.hintDraftNew')}
+              <Rich text={t('slab.hintDraft')} />
             </p>
             <div className="row">
               <Btn onClick={undoPoint} disabled={!draft.raw.length}>
-                Отменить точку
+                {t('slab.undoPoint')}
               </Btn>
             </div>
             <div className="row">
               <Btn variant="soft" onClick={cancelDraft}>
-                Сбросить
+                {t('slab.reset')}
               </Btn>
             </div>
           </>
@@ -790,15 +791,11 @@ export function SlabEditor({ project, update, onBack, onInfo, onRename }: Props)
         {activeMode === 'dims' && !draft && closedCount > 0 && (
           <>
             <p className="hint">
-              Введённое число <b>закрепляется</b> (зелёное) и больше не меняется само. Остальные
-              стороны подстраиваются, углы остаются прямыми. Если одна из двух соседних
-              перпендикулярных сторон закреплена зелёным, она <b>остаётся на месте</b> — сдвигается
-              только противоположная; если закреплены обе или ни одной, изменение делится поровну.{' '}
-              <b>Долгое нажатие</b> на число закрепляет или освобождает сторону.
+              <Rich text={t('slab.hintLengths')} />
             </p>
             <div className="row">
               <Btn variant="primary" onClick={startContour} disabled={!slab.entered}>
-                Добавить контур
+                {t('slab.addContour')}
               </Btn>
             </div>
             <div className="parts">
@@ -808,16 +805,20 @@ export function SlabEditor({ project, update, onBack, onInfo, onRename }: Props)
                     {part.role === 'hole' ? '−' : '+'}
                   </span>
                   <span className="part__body">
-                    <span className="part__name">Контур {i + 1}</span>
+                    <span className="part__name">{t('slab.partName', { n: i + 1 })}</span>
                     <span className="part__meta">
-                      {part.edges.length} сторон · {fmtM2(part.metrics.areaMm2)} м² ·{' '}
-                      {part.role === 'hole' ? 'вычитается' : 'прибавляется'}
+                      {t('slab.partMeta', {
+                        sides: part.edges.length,
+                        area: fmtM2(part.metrics.areaMm2),
+                        u: unitArea(),
+                        role: part.role === 'hole' ? t('slab.subtracts') : t('slab.adds'),
+                      })}
                     </span>
                   </span>
                   <button
                     type="button"
                     className="part__del"
-                    aria-label={`Удалить контур ${i + 1}`}
+                    aria-label={t('slab.deleteContour', { n: i + 1 })}
                     onClick={() => patch((s) => removeSlabContour(s, part.id))}
                   >
                     ✕
@@ -826,13 +827,11 @@ export function SlabEditor({ project, update, onBack, onInfo, onRename }: Props)
               ))}
             </div>
             {!slab.entered && (
-              <div className="sheet__meta">
-                Сначала введите хотя бы один размер, чтобы задать масштаб.
-              </div>
+              <div className="sheet__meta">{t('slab.enterOneSize')}</div>
             )}
             <div className="row">
               <Btn variant="danger" onClick={() => setAskReset(true)}>
-                Очистить холст
+                {t('slab.clear')}
               </Btn>
             </div>
           </>
@@ -841,18 +840,11 @@ export function SlabEditor({ project, update, onBack, onInfo, onRename }: Props)
         {activeMode === 'offset' && (
           <>
             <p className="hint">
-              У выемок и островов отступы считаются от <b>четырёх сторон</b> родительского контура:
-              при изменении одной стороны противоположная пересчитывается сама. У внешнего
-              добавочного контура показываются только <b>реальные расстояния</b> до главного:
-              зазор между обращёнными гранями и — если по другой оси контуры перекрываются —
-              расстояния между их параллельными гранями сверху и снизу (или слева и справа).
-              Поэтому у контура сбоку видно три числа, у диагонального — два. Отрицательных
-              значений нет, а нулевой отступ разрешён: контур просто примыкает к грани. Контур
-              сдвигается целиком, его размеры не меняются.
+              <Rich text={t('slab.hintOffset')} />
             </p>
             {!slab.entered ? (
               <div className="sheet__meta">
-                Сначала введите длину любой стороны на вкладке «Контур».
+                {t('slab.enterAnySide', { tab: t('ed.dims') })}
               </div>
             ) : (
               <div className="places">
@@ -864,15 +856,16 @@ export function SlabEditor({ project, update, onBack, onInfo, onRename }: Props)
                         <span className={`part__sign${p.role === 'hole' ? ' is-hole' : ''}`}>
                           {p.role === 'hole' ? '−' : '+'}
                         </span>
-                        <span className="place__name">Контур {p.label}</span>
+                        <span className="place__name">{t('slab.partName', { n: p.label })}</span>
                         <span className="place__ref">
-                          {p.mode === 'gaps' ? 'до контура' : 'от контура'} {p.refLabel}
+                          {p.mode === 'gaps' ? t('slab.toContour') : t('slab.fromContour')}{' '}
+                          {p.refLabel}
                         </span>
                       </div>
                       {p.mode === 'gaps' && p.gapAxis === 'both' && (
                         <div className="row">
                           <NumberField
-                            label="Зазор X"
+                            label={t('slab.gapX')}
                             value={p.gapX}
                             fieldKey={`${p.id}:gapX`}
                             min={0}
@@ -880,7 +873,7 @@ export function SlabEditor({ project, update, onBack, onInfo, onRename }: Props)
                             onChange={(mm) => setOffset(p.id, { gapX: mm })}
                           />
                           <NumberField
-                            label="Зазор Y"
+                            label={t('slab.gapY')}
                             value={p.gapY}
                             fieldKey={`${p.id}:gapY`}
                             min={0}
@@ -894,7 +887,7 @@ export function SlabEditor({ project, update, onBack, onInfo, onRename }: Props)
                         <>
                           <div className="row">
                             <NumberField
-                              label="Зазор X"
+                              label={t('slab.gapX')}
                               value={p.gapX}
                               fieldKey={`${p.id}:gapX`}
                               min={0}
@@ -902,7 +895,7 @@ export function SlabEditor({ project, update, onBack, onInfo, onRename }: Props)
                               onChange={(mm) => setOffset(p.id, { gapX: mm })}
                             />
                             <NumberField
-                              label="Сверху"
+                              label={t('slab.top')}
                               value={p.top}
                               fieldKey={`${p.id}:top`}
                               min={0}
@@ -912,7 +905,7 @@ export function SlabEditor({ project, update, onBack, onInfo, onRename }: Props)
                           </div>
                           <div className="row">
                             <NumberField
-                              label="Снизу"
+                              label={t('slab.bottom')}
                               value={p.bottom}
                               fieldKey={`${p.id}:bottom`}
                               min={0}
@@ -927,7 +920,7 @@ export function SlabEditor({ project, update, onBack, onInfo, onRename }: Props)
                         <>
                           <div className="row">
                             <NumberField
-                              label="Зазор Y"
+                              label={t('slab.gapY')}
                               value={p.gapY}
                               fieldKey={`${p.id}:gapY`}
                               min={0}
@@ -935,7 +928,7 @@ export function SlabEditor({ project, update, onBack, onInfo, onRename }: Props)
                               onChange={(mm) => setOffset(p.id, { gapY: mm })}
                             />
                             <NumberField
-                              label="Слева"
+                              label={t('slab.left')}
                               value={p.left}
                               fieldKey={`${p.id}:left`}
                               min={0}
@@ -945,7 +938,7 @@ export function SlabEditor({ project, update, onBack, onInfo, onRename }: Props)
                           </div>
                           <div className="row">
                             <NumberField
-                              label="Справа"
+                              label={t('slab.right')}
                               value={p.right}
                               fieldKey={`${p.id}:right`}
                               min={0}
@@ -960,7 +953,7 @@ export function SlabEditor({ project, update, onBack, onInfo, onRename }: Props)
                         <>
                           <div className="row">
                             <NumberField
-                              label="Слева"
+                              label={t('slab.left')}
                               value={p.left}
                               fieldKey={`${p.id}:left`}
                               min={0}
@@ -968,7 +961,7 @@ export function SlabEditor({ project, update, onBack, onInfo, onRename }: Props)
                               onChange={(mm) => setOffset(p.id, { left: mm })}
                             />
                             <NumberField
-                              label="Справа"
+                              label={t('slab.right')}
                               value={p.right}
                               fieldKey={`${p.id}:right`}
                               min={0}
@@ -978,7 +971,7 @@ export function SlabEditor({ project, update, onBack, onInfo, onRename }: Props)
                           </div>
                           <div className="row">
                             <NumberField
-                              label="Сверху"
+                              label={t('slab.top')}
                               value={p.top}
                               fieldKey={`${p.id}:top`}
                               min={0}
@@ -986,7 +979,7 @@ export function SlabEditor({ project, update, onBack, onInfo, onRename }: Props)
                               onChange={(mm) => setOffset(p.id, { top: mm })}
                             />
                             <NumberField
-                              label="Снизу"
+                              label={t('slab.bottom')}
                               value={p.bottom}
                               fieldKey={`${p.id}:bottom`}
                               min={0}
@@ -998,9 +991,7 @@ export function SlabEditor({ project, update, onBack, onInfo, onRename }: Props)
                       )}
                     </div>
                   ))}
-                <div className="sheet__meta">
-                  Контур сдвигается целиком: стороны, углы и толщины остаются как были.
-                </div>
+                <div className="sheet__meta">{t('slab.offsetNote')}</div>
               </div>
             )}
           </>
@@ -1008,32 +999,28 @@ export function SlabEditor({ project, update, onBack, onInfo, onRename }: Props)
 
         {activeMode === 'depth' && closedCount === 0 && (
           <p className="hint">
-            Сначала замкните контур на вкладке <b>Контур</b> — толщину можно задать в любой момент
-            после этого.
+            <Rich text={t('slab.hintDepthFirst', { tab: t('ed.dims') })} />
           </p>
         )}
 
         {activeMode === 'depth' && closedCount > 0 && (
           <>
             <NumberField
-              label="Толщина плиты"
+              label={t('slab.thickness')}
               value={slab.thickness}
               step={10}
               onChange={(mm) => patch((s) => ({ ...s, thickness: mm }))}
             />
-            <p className="hint">
-              Нажмите на число у вершины, чтобы задать толщину в этой точке — так считается плита с
-              уклоном. Вершины выемок тоже редактируются. Долгое нажатие сбрасывает к общей толщине.
-            </p>
+            <p className="hint">{t('slab.hintThickness')}</p>
           </>
         )}
       </EditorSheet>
 
       {askReset && (
         <ConfirmDialog
-          title="Очистить плиту?"
-          text="Все контуры, размеры, толщины и закрепления будут стёрты. Отменить это действие нельзя."
-          confirmLabel="Очистить"
+          title={t('slab.clearQ')}
+          text={t('slab.clearText')}
+          confirmLabel={t('common.clear')}
           danger
           onCancel={() => setAskReset(false)}
           onConfirm={() => {

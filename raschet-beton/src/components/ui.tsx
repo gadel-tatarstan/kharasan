@@ -1,5 +1,29 @@
 import { createContext, useContext, useEffect, useRef, useState } from 'react';
-import { fmtM2, fmtM3, fmtMm, fmtSize, parseNum } from '../lib/format';
+import {
+  fmtM2,
+  fmtM3,
+  fmtMm,
+  fmtSize,
+  parseLen,
+  stepDisplay,
+  toDisplayLen,
+  toMm,
+  unitArea,
+  unitLen,
+  unitSize,
+  unitVolume,
+} from '../lib/format';
+import { LANGS, setLang, setUnits, t, useSettings, type Lang, type Units } from '../lib/i18n';
+
+/** Renders a message with `**bold**` runs. */
+export function Rich({ text }: { text: string }) {
+  const parts = text.split(/\*\*(.+?)\*\*/g);
+  return (
+    <>
+      {parts.map((part, i) => (i % 2 === 1 ? <b key={i}>{part}</b> : <span key={i}>{part}</span>))}
+    </>
+  );
+}
 
 export function Btn({
   children,
@@ -58,7 +82,7 @@ export function Segmented<T extends string>({
 export function NumberField({
   label,
   value,
-  unit = 'мм',
+  unit,
   onChange,
   min = 10,
   max = 100000,
@@ -82,12 +106,21 @@ export function NumberField({
 }) {
   const [draft, setDraft] = useState<string | null>(null);
   const shown = draft ?? fmtMm(value);
+  const unitLabel = unit ?? unitLen();
+  const stepSize = step ? stepDisplay(step) : 0;
 
   const commit = (raw: string) => {
-    const parsed = parseNum(raw, signed);
+    const parsed = parseLen(raw, signed);
     setDraft(null);
     if (parsed === null) return;
     onChange(Math.min(max, Math.max(min, parsed)));
+  };
+
+  /** Steps happen in the unit shown on screen, so inch steps stay round. */
+  const stepBy = (dir: 1 | -1) => {
+    if (!step) return;
+    const next = toMm(toDisplayLen(value) + dir * stepSize);
+    onChange(Math.min(max, Math.max(min, next)));
   };
 
   return (
@@ -98,8 +131,8 @@ export function NumberField({
           <button
             type="button"
             className="stepper"
-            aria-label="меньше"
-            onClick={() => onChange(Math.max(min, value - step))}
+            aria-label={t('common.less')}
+            onClick={() => stepBy(-1)}
           >
             −
           </button>
@@ -108,7 +141,7 @@ export function NumberField({
           <button
             type="button"
             className="stepper"
-            aria-label="Сменить знак"
+            aria-label={t('common.changeSign')}
             onClick={() => onChange(-value)}
           >
             ±
@@ -139,13 +172,13 @@ export function NumberField({
           }}
           onFocus={(e) => e.target.select()}
         />
-        <span className="field__unit">{unit}</span>
+        <span className="field__unit">{unitLabel}</span>
         {step ? (
           <button
             type="button"
             className="stepper"
-            aria-label="больше"
-            onClick={() => onChange(Math.min(max, value + step))}
+            aria-label={t('common.more')}
+            onClick={() => stepBy(1)}
           >
             +
           </button>
@@ -190,17 +223,48 @@ export function Switch({
   );
 }
 
+/** Round gear that opens the language/units sheet. */
+export function SettingsButton({ onClick }: { onClick: () => void }) {
+  return (
+    <button
+      type="button"
+      className="icon-btn"
+      onClick={onClick}
+      aria-label={t('common.settings')}
+      title={t('common.settings')}
+    >
+      <svg viewBox="0 0 24 24" width="21" height="21" aria-hidden>
+        <path
+          d="M12 15.2a3.2 3.2 0 1 0 0-6.4 3.2 3.2 0 0 0 0 6.4Z"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="1.7"
+        />
+        <path
+          d="M19.1 13.4a7.6 7.6 0 0 0 0-2.8l1.7-1.3-1.9-3.3-2.1.8a7.4 7.4 0 0 0-2.4-1.4L14.1 3h-4.2l-.3 2.4a7.4 7.4 0 0 0-2.4 1.4l-2.1-.8-1.9 3.3 1.7 1.3a7.6 7.6 0 0 0 0 2.8l-1.7 1.3 1.9 3.3 2.1-.8a7.4 7.4 0 0 0 2.4 1.4l.3 2.4h4.2l.3-2.4a7.4 7.4 0 0 0 2.4-1.4l2.1.8 1.9-3.3z"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="1.5"
+          strokeLinejoin="round"
+        />
+      </svg>
+    </button>
+  );
+}
+
 export function EditorHeader({
   title,
   subtitle,
   onBack,
   onInfo,
   onRename,
+  onSettings,
 }: {
   title: string;
   subtitle?: string;
   onBack: () => void;
   onInfo: () => void;
+  onSettings: () => void;
   /** Tapping the name opens the rename dialog; the pencil is the affordance. */
   onRename?: () => void;
 }) {
@@ -226,7 +290,7 @@ export function EditorHeader({
   );
   return (
     <header className="ed-head">
-      <button type="button" className="icon-btn" onClick={onBack} aria-label="Назад">
+      <button type="button" className="icon-btn" onClick={onBack} aria-label={t('common.back')}>
         <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden>
           <path d="M15 5 8 12l7 7" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
         </svg>
@@ -236,20 +300,23 @@ export function EditorHeader({
           type="button"
           className="ed-head__titles ed-head__titles--button"
           onClick={onRename}
-          aria-label="Переименовать расчёт"
+          aria-label={t('app.projectLabel')}
         >
           {titles}
         </button>
       ) : (
         <div className="ed-head__titles">{titles}</div>
       )}
-      <button type="button" className="icon-btn" onClick={onInfo} aria-label="Как это работает">
-        <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden>
-          <circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" strokeWidth="1.8" />
-          <path d="M12 11v5.5" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
-          <circle cx="12" cy="7.8" r="1.15" fill="currentColor" />
-        </svg>
-      </button>
+      <div className="icon-row">
+        <button type="button" className="icon-btn" onClick={onInfo} aria-label={t('common.howItWorks')}>
+          <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden>
+            <circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" strokeWidth="1.8" />
+            <path d="M12 11v5.5" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
+            <circle cx="12" cy="7.8" r="1.15" fill="currentColor" />
+          </svg>
+        </button>
+        <SettingsButton onClick={onSettings} />
+      </div>
     </header>
   );
 }
@@ -286,8 +353,8 @@ export function VolumeHud({
   if (!ready) {
     return (
       <div className="hud hud--idle">
-        <div className="hud__label">Объём</div>
-        <div className="hud__empty">Введите длину любого отрезка</div>
+        <div className="hud__label">{t('hud.volume')}</div>
+        <div className="hud__empty">{t('hud.enterLen')}</div>
       </div>
     );
   }
@@ -295,35 +362,36 @@ export function VolumeHud({
   return (
     <div className="hud">
       <div className="hud__main">
-        <div className="hud__label">Объём бетона</div>
+        <div className="hud__label">{t('hud.concreteVolume')}</div>
         <div className="hud__value" key={pulse}>
           {fmtM3(volumeMm3)}
-          <span className="hud__unit">м³</span>
+          <span className="hud__unit">{unitVolume()}</span>
         </div>
       </div>
       <div className="hud__side">
         {size && (
           <span
             className="scene-size"
-            title="Габариты полезной площади: ширина × высота"
-            aria-label={`Габариты ${fmtSize(size.w)} на ${fmtSize(size.h)} метров`}
+            title={t('hud.sizeTitle')}
+            aria-label={t('hud.sizeAria', { w: fmtSize(size.w), h: fmtSize(size.h) })}
           >
-            {fmtSize(size.w)} × {fmtSize(size.h)} м
+            {fmtSize(size.w)} × {fmtSize(size.h)} {unitSize()}
           </span>
         )}
         <div className="hud__meta">
           {kind === 'slab' ? (
             <>
-              Площадь <span className="hud__num">{fmtM2(areaMm2)}</span> м² · ср.{' '}
-              <span className="hud__num">{fmtMm(avgThickness)}</span> мм
+              {t('hud.area')} <span className="hud__num">{fmtM2(areaMm2)}</span> {unitArea()} ·{' '}
+              {t('hud.avg')} <span className="hud__num">{fmtMm(avgThickness)}</span> {unitLen()}
             </>
           ) : (
             <>
-              Длина оси <span className="hud__num">{fmtMm(strips?.center ?? 0)}</span> мм
+              {t('hud.centerLen')} <span className="hud__num">{fmtMm(strips?.center ?? 0)}</span>{' '}
+              {unitLen()}
               {strips && Math.abs(strips.outer - strips.inner) > 1 && (
                 <>
                   {' '}
-                  · по откосам{' '}
+                  · {t('hud.alongSlopes')}{' '}
                   <span className="hud__num">
                     {fmtMm(strips.inner)}…{fmtMm(strips.outer)}
                   </span>
@@ -332,7 +400,8 @@ export function VolumeHud({
               {toothVolumeMm3 !== undefined && toothVolumeMm3 > 0 && (
                 <>
                   {' '}
-                  · зуб <span className="hud__num">{fmtM3(toothVolumeMm3)}</span> м³
+                  · {t('hud.tooth')} <span className="hud__num">{fmtM3(toothVolumeMm3)}</span>{' '}
+                  {unitVolume()}
                 </>
               )}
             </>
@@ -360,8 +429,8 @@ export function SheetTabs({ children }: { children: React.ReactNode }) {
         className="sheet__toggle"
         onClick={() => sheet?.toggle()}
         aria-expanded={sheet?.open ?? true}
-        aria-label={sheet?.open ? 'Свернуть панель' : 'Развернуть панель'}
-        title={sheet?.open ? 'Свернуть панель' : 'Развернуть панель'}
+        aria-label={sheet?.open ? t('common.collapse') : t('common.expand')}
+        title={sheet?.open ? t('common.collapse') : t('common.expand')}
       >
         <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden>
           {sheet?.open ? (
@@ -417,8 +486,8 @@ export function EditorSheet({
 export function ConfirmDialog({
   title,
   text,
-  confirmLabel = 'Подтвердить',
-  cancelLabel = 'Отмена',
+  confirmLabel,
+  cancelLabel,
   danger,
   onConfirm,
   onCancel,
@@ -447,9 +516,9 @@ export function ConfirmDialog({
         <h2 className="modal__title">{title}</h2>
         <p className="confirm__text">{text}</p>
         <div className="confirm__actions">
-          <Btn onClick={onCancel}>{cancelLabel}</Btn>
+          <Btn onClick={onCancel}>{cancelLabel ?? t('common.cancel')}</Btn>
           <Btn variant={danger ? 'danger' : 'primary'} onClick={onConfirm}>
-            {confirmLabel}
+            {confirmLabel ?? t('common.confirm')}
           </Btn>
         </div>
       </div>
@@ -463,7 +532,7 @@ export function NameDialog({
   label,
   initial,
   placeholder,
-  confirmLabel = 'Сохранить',
+  confirmLabel,
   onConfirm,
   onCancel,
 }: {
@@ -521,11 +590,50 @@ export function NameDialog({
           />
         </label>
         <div className="confirm__actions">
-          <Btn onClick={onCancel}>Отмена</Btn>
+          <Btn onClick={onCancel}>{t('common.cancel')}</Btn>
           <Btn variant="primary" onClick={submit} disabled={!clean}>
-            {confirmLabel}
+            {confirmLabel ?? t('common.save')}
           </Btn>
         </div>
+      </div>
+    </div>
+  );
+}
+
+/** Language and measurement-system picker. Changes apply immediately. */
+export function SettingsSheet({ onClose }: { onClose: () => void }) {
+  const { lang, units } = useSettings();
+  return (
+    <div className="modal" role="dialog" aria-modal="true" aria-label={t('settings.title')}>
+      <div className="modal__backdrop" onClick={onClose} />
+      <div className="modal__panel settings">
+        <div className="modal__grip" />
+        <h2 className="modal__title">{t('settings.title')}</h2>
+        <div className="settings__body">
+          <div className="settings__group">
+            <span className="settings__label">{t('settings.language')}</span>
+            <Segmented<Lang>
+              value={lang}
+              onChange={setLang}
+              options={LANGS.map((l) => ({ value: l.value, label: l.label }))}
+            />
+          </div>
+          <div className="settings__group">
+            <span className="settings__label">{t('settings.units')}</span>
+            <Segmented<Units>
+              value={units}
+              onChange={setUnits}
+              options={[
+                { value: 'metric', label: t('settings.metric') },
+                { value: 'imperial', label: t('settings.imperial') },
+              ]}
+            />
+          </div>
+          <p className="settings__hint">{t('settings.hint')}</p>
+        </div>
+        <Btn variant="primary" full onClick={onClose}>
+          {t('common.done')}
+        </Btn>
       </div>
     </div>
   );
@@ -550,7 +658,7 @@ export function Toast({ text, onDone }: { text: string; onDone: () => void }) {
     <div className="toast" role="alert" ref={ref}>
       <span className="toast__icon">!</span>
       <span className="toast__text">{text}</span>
-      <button type="button" className="toast__close" aria-label="Закрыть сообщение" onClick={onDone}>
+      <button type="button" className="toast__close" aria-label={t('common.closeMessage')} onClick={onDone}>
         <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden>
           <path d="M6 6l12 12M18 6 6 18" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
         </svg>

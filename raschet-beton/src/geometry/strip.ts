@@ -1,3 +1,4 @@
+import { t, type MsgKey } from '../lib/i18n';
 import { type Pt, collinearOverlap, dist } from './vec';
 import { unionAxisRects, type HeightRect } from './union';
 
@@ -7,13 +8,14 @@ export type Net = { nodes: NetNode[]; segs: NetSeg[] };
 
 export type NetFailure = 'too-few' | 'conflict' | 'degenerate';
 
-export const netFailText: Record<NetFailure, string> = {
-  'too-few': 'Поставьте хотя бы две точки — ленте нужен хотя бы один отрезок.',
-  conflict:
-    'Из такого набора точек нельзя собрать прямоугольную схему: где-то получается треугольная петля. Уберите лишнюю точку или сделайте ответвление перпендикулярным.',
-  degenerate:
-    'Две точки слиплись в одну — отрезок нулевой длины. Разнесите точки или отмените последнюю.',
+const NET_FAIL_KEY: Record<NetFailure, MsgKey> = {
+  'too-few': 'err.netTooFew',
+  conflict: 'err.netConflict',
+  degenerate: 'err.netDegenerate',
 };
+
+/** Localised explanation for a rejected strip network. */
+export const netFailText = (reason: NetFailure): string => t(NET_FAIL_KEY[reason]);
 
 type DSU = {
   parent: number[];

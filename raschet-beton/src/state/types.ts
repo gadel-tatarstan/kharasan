@@ -1,5 +1,6 @@
 import type { Pt } from '../geometry/vec';
 import type { NetNode, NetSeg } from '../geometry/strip';
+import { t } from '../lib/i18n';
 
 export type Kind = 'slab' | 'strip';
 export type Stage = 'setup' | 'outline' | 'dims' | 'depth' | 'offset';
@@ -87,7 +88,7 @@ export type Project = {
   strip?: StripState;
 };
 
-const baseName = (kind: Kind): string => (kind === 'slab' ? 'Плита' : 'Лента');
+const baseName = (kind: Kind): string => t(kind === 'slab' ? 'kind.slab' : 'kind.strip');
 
 /** A readable, unique-by-default name for a freshly created calculation. */
 export function nextProjectName(kind: Kind, existing: Iterable<string>): string {
@@ -99,7 +100,7 @@ export function nextProjectName(kind: Kind, existing: Iterable<string>): string 
   return `${first} ${n}`;
 }
 
-export const defaultFolderName = 'Новая папка';
+export const defaultFolderName = (): string => t('folder.default');
 
 export const newId = (prefix = 'n'): string =>
   `${prefix}${Date.now().toString(36)}${Math.random().toString(36).slice(2, 7)}`;

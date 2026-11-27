@@ -1,4 +1,5 @@
 import type { Pt } from '../geometry/vec';
+import { getUnits, numLocale } from '../lib/i18n';
 import { project, type View } from '../lib/view';
 
 export const C = {
@@ -96,7 +97,15 @@ export function drawScaleBar(ctx: CanvasRenderingContext2D, v: View) {
   ctx.font = '500 11px ui-monospace, SFMono-Regular, Menlo, monospace';
   ctx.textAlign = 'left';
   ctx.textBaseline = 'bottom';
-  ctx.fillText(len >= 1000 ? `${len / 1000} м` : `${len} мм`, x, y - 8);
+  const label =
+    getUnits() === 'metric'
+      ? len >= 1000
+        ? `${len / 1000} м`
+        : `${len} мм`
+      : len >= 304.8
+        ? `${(len / 304.8).toLocaleString(numLocale(), { maximumFractionDigits: 1 })} ft`
+        : `${(len / 25.4).toLocaleString(numLocale(), { maximumFractionDigits: 1 })} in`;
+  ctx.fillText(label, x, y - 8);
 }
 
 export function tracePolygon(ctx: CanvasRenderingContext2D, v: View, poly: Pt[]) {

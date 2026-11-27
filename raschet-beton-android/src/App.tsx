@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
   createFolder,
   createProject,
@@ -17,7 +17,8 @@ import { TypePick } from './components/TypePick';
 import { SlabEditor } from './components/SlabEditor';
 import { StripEditor } from './components/StripEditor';
 import { InfoSheet } from './components/InfoSheet';
-import { NameDialog } from './components/ui';
+import { NameDialog, SettingsSheet } from './components/ui';
+import { applyDocumentLang, t, useSettings } from './lib/i18n';
 
 type Naming =
   | { target: 'project'; id: string; title: string; label: string; initial: string }
@@ -26,6 +27,11 @@ type Naming =
 
 export default function App() {
   const { folders, projects, currentId } = useAppState();
+  useSettings();
+  const [settings, setSettings] = useState(false);
+
+  // Apply the saved language/direction as soon as the app mounts.
+  useEffect(() => applyDocumentLang(), []);
   // Creation starts inside a folder, so this holds the folder the new
   // calculation will belong to rather than a plain on/off flag.
   const [picking, setPicking] = useState<string | null>(null);
@@ -42,8 +48,8 @@ export default function App() {
     setNaming({
       target: 'project',
       id: project.id,
-      title: 'Название расчёта',
-      label: 'Как назвать расчёт',
+      title: t('app.projectTitle'),
+      label: t('app.projectLabel'),
       initial: project.name,
     });
 
@@ -51,16 +57,16 @@ export default function App() {
     setNaming({
       target: 'folder',
       id: folder.id,
-      title: 'Название папки',
-      label: 'Как назвать папку',
+      title: t('app.folderTitle'),
+      label: t('app.folderLabel'),
       initial: folder.name,
     });
 
   const requestNewFolder = () =>
     setNaming({
       target: 'new-folder',
-      title: 'Новая папка',
-      label: 'Название папки',
+      title: t('app.newFolder'),
+      label: t('app.folderTitle'),
       initial: '',
     });
 
@@ -82,6 +88,7 @@ export default function App() {
             update={update}
             onBack={() => selectProject(null)}
             onInfo={() => setInfo(true)}
+            onSettings={() => setSettings(true)}
             onRename={() => requestProjectName(current)}
           />
         ) : (
@@ -91,6 +98,7 @@ export default function App() {
             update={update}
             onBack={() => selectProject(null)}
             onInfo={() => setInfo(true)}
+            onSettings={() => setSettings(true)}
             onRename={() => requestProjectName(current)}
           />
         )
@@ -102,6 +110,7 @@ export default function App() {
             setPicking(null);
           }}
           onBack={() => setPicking(null)}
+          onSettings={() => setSettings(true)}
         />
       ) : (
         <Home
@@ -121,16 +130,18 @@ export default function App() {
             if (openFolderId === folder.id) setOpenFolderId(null);
           }}
           onInfo={() => setInfo(true)}
+          onSettings={() => setSettings(true)}
         />
       )}
       {info && <InfoSheet onClose={() => setInfo(false)} />}
+      {settings && <SettingsSheet onClose={() => setSettings(false)} />}
       {naming && (
         <NameDialog
           title={naming.title}
           label={naming.label}
           initial={naming.initial}
-          placeholder={naming.target === 'new-folder' ? 'Например, «Дом на склоне»' : 'Название'}
-          confirmLabel={naming.target === 'new-folder' ? 'Создать' : 'Сохранить'}
+          placeholder={naming.target === 'new-folder' ? t('app.namePlaceholder') : t('app.name')}
+          confirmLabel={naming.target === 'new-folder' ? t('common.create') : t('common.save')}
           onConfirm={confirmName}
           onCancel={() => setNaming(null)}
         />
